@@ -170,7 +170,7 @@ export const DEFAULT_ME_PERMISSION_FIELDS = [
 export const MCP_PERMISSION_REQUIREMENTS = [
   {
     area: 'script validation',
-    tools: ['validate_dynamic_script', 'create_handler', 'create_pre_hook', 'create_post_hook', 'patch_script_source', 'update_script_source', 'ensure_script_flow_step', 'ensure_condition_flow_step', 'ensure_websocket_event'],
+    tools: ['validate_dynamic_script', 'create_handler', 'create_pre_hook', 'create_post_hook', 'attach_route_hook', 'patch_script_source', 'update_script_source', 'ensure_script_flow_step', 'ensure_condition_flow_step', 'ensure_websocket_event'],
     route: '/admin/script/validate',
     methods: ['POST'],
   },

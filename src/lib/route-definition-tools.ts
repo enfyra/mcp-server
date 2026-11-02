@@ -28,8 +28,11 @@ import {
 } from './required-knowledge.js';
 import { validateMainTableRoutePath } from './route-guards.js';
 import { materializeSourceInput } from './source-artifacts.js';
+import { createRouteHook } from './route-hook-operations.js';
+import { registerRouteHookTools } from './route-hook-tools.js';
 
 export function registerRouteDefinitionTools(server, ENFYRA_API_URL) {
+  registerRouteHookTools(server, ENFYRA_API_URL);
   server.tool('get_all_routes', 'List route definitions with minimal fields. Complete route lists must pass either limit or all=true. If search is provided without limit, the tool returns a bounded lookup window of 10 matches. Call inspect_route for handlers/hooks/permissions detail.', {
       includeDisabled: z.boolean().optional().default(false).describe('Include disabled routes'),
       search: z.string().optional().describe('Optional path or table substring filter. Use this before creating a route to check duplicates.'),
@@ -243,7 +246,8 @@ export function registerRouteDefinitionTools(server, ENFYRA_API_URL) {
   server.tool(
       'create_pre_hook',
       [
-        'Create a pre-hook that runs BEFORE the handler. Use to validate, transform, inject data, or enforce owner/tenant row filters (RLS).',
+        'Create AND attach a new route-scoped pre-hook in one call. No separate attachment is needed. It runs BEFORE the handler; use for shared validation, normalization, or owner/tenant row filters (RLS).',
+        'Pass explicit non-empty methods from inspect_route. The tool resolves and verifies canonical routeMethodConfigs and inverse bindings. For an existing hook use attach_route_hook to change method scope or hash-guarded source tools to edit code; never patch route.preHooks or create a duplicate.',
         'Use `routeId` from `create_route` or `get_all_routes` — do not create a new table just to get a route id.',
         'Macros: @BODY, @QUERY, @PARAMS, @USER, @REPOS, @HELPERS, @THROW400..@THROW503.',
         'For canonical table reads, merge security filters into @QUERY.filter and preserve @QUERY.fields/deep/sort/limit/page/meta/aggregate.',
@@ -258,58 +262,21 @@ export function registerRouteDefinitionTools(server, ENFYRA_API_URL) {
         sourceFile: z.string().optional().describe('Previously returned hook source artifact tmpFile.'),
         sourceResourceUri: z.string().optional().describe('Previously returned enfyra-source artifact URI for the hook.'),
         scriptLanguage: z.enum(['javascript', 'typescript']).optional().default('javascript').describe('Script language for compiler. Default javascript.'),
-        methods: z.array(z.string()).optional()
-          .describe('Method names this hook applies to. Default: built-in REST methods GET, POST, PATCH, DELETE.'),
-        priority: z.number().optional().default(0).describe('Execution order (lower = first)'),
+        methods: z.array(z.string().trim().min(1)).min(1)
+          .describe('Explicit available HTTP methods from inspect_route, e.g. ["GET"]. Required; no default or implicit all-method scope.'),
+        priority: z.number().int().optional().default(0).describe('Execution order (lower = first)'),
         isEnabled: z.boolean().optional().default(true).describe('Enable hook immediately'),
         globalRulesAckKey: globalRulesAckParam(z),
         knowledgeAckKey: dynamicCodeKnowledgeAckParam(z),
       },
-      async ({ routeId, name, sourceCode, sourceFile, sourceResourceUri, scriptLanguage, methods, priority, isEnabled, globalRulesAckKey, knowledgeAckKey }) => {
-        assertGlobalRulesAck(globalRulesAckKey);
-        assertDynamicCodeKnowledgeAck(knowledgeAckKey);
-        const materialized = materializeSourceInput({ source: sourceCode, sourceFile, sourceResourceUri, fieldName: 'sourceCode', tableName: 'enfyra_pre_hook', id: routeId });
-        sourceCode = materialized.source;
-        const methodMap = await getMethodMap();
-        const methodNames = methods || ['GET', 'POST', 'PATCH', 'DELETE'];
-        const scriptValidation = await validateScriptSourceIfPresent(fetchAPI, ENFYRA_API_URL, 'enfyra_pre_hook', {
-          sourceCode,
-          scriptLanguage,
-        });
-    
-        const result = await fetchAPI(ENFYRA_API_URL, '/enfyra_pre_hook', {
-          method: 'POST',
-          body: JSON.stringify({
-            route: { id: routeId },
-            name,
-            sourceCode,
-            scriptLanguage,
-            methods: resolveMethodIds(methodMap, methodNames),
-            priority,
-            isEnabled,
-          }),
-        });
-    
-        const routeReload = await reloadRoutesResult();
-    
-        const created = firstDataRecord(result);
-        return { content: [{ type: 'text', text: JSON.stringify({
-          action: 'created',
-          kind: 'pre_hook',
-          id: getId(created),
-          name,
-          routeId,
-          scriptValidation,
-          sourceArtifact: materialized.sourceArtifact,
-          routeReload,
-        }, null, 2) }] };
-      },
+      async (input) => ({ content: [{ type: 'text', text: JSON.stringify(await createRouteHook(ENFYRA_API_URL, 'pre', input), null, 2) }] }),
     );
 
   server.tool(
       'create_post_hook',
       [
-        'Create a post-hook that runs AFTER the handler. Use to transform responses or add metadata.',
+        'Create AND attach a new route-scoped post-hook in one call. No separate attachment is needed. It runs AFTER the handler/pre-hook phase; use for response shaping or best-effort work.',
+        'Pass explicit non-empty methods from inspect_route. The tool resolves and verifies canonical routeMethodConfigs and inverse bindings. For an existing hook use attach_route_hook to change method scope or hash-guarded source tools to edit code; never patch route.postHooks or create a duplicate.',
         'Use `routeId` from `create_route` or `get_all_routes` — do not create a new table just to get a route id.',
         'Macros: @DATA, @STATUS, @ERROR, @BODY, @QUERY, @USER, @SHARE, @API (post-hooks always run; on error path @ERROR is set, @DATA is null).',
         'Mutate @DATA / $ctx.$data in place, or return a value: if the hook returns anything other than undefined, that value replaces $ctx.$data as the response payload.',
@@ -322,51 +289,13 @@ export function registerRouteDefinitionTools(server, ENFYRA_API_URL) {
         sourceFile: z.string().optional().describe('Previously returned hook source artifact tmpFile.'),
         sourceResourceUri: z.string().optional().describe('Previously returned enfyra-source artifact URI for the hook.'),
         scriptLanguage: z.enum(['javascript', 'typescript']).optional().default('javascript').describe('Script language for compiler. Default javascript.'),
-        methods: z.array(z.string()).optional()
-          .describe('Method names this hook applies to. Default: built-in REST methods GET, POST, PATCH, DELETE.'),
-        priority: z.number().optional().default(0).describe('Execution order (lower = first)'),
+        methods: z.array(z.string().trim().min(1)).min(1)
+          .describe('Explicit available HTTP methods from inspect_route, e.g. ["GET"]. Required; no default or implicit all-method scope.'),
+        priority: z.number().int().optional().default(0).describe('Execution order (lower = first)'),
         isEnabled: z.boolean().optional().default(true).describe('Enable hook immediately'),
         globalRulesAckKey: globalRulesAckParam(z),
         knowledgeAckKey: dynamicCodeKnowledgeAckParam(z),
       },
-      async ({ routeId, name, sourceCode, sourceFile, sourceResourceUri, scriptLanguage, methods, priority, isEnabled, globalRulesAckKey, knowledgeAckKey }) => {
-        assertGlobalRulesAck(globalRulesAckKey);
-        assertDynamicCodeKnowledgeAck(knowledgeAckKey);
-        const materialized = materializeSourceInput({ source: sourceCode, sourceFile, sourceResourceUri, fieldName: 'sourceCode', tableName: 'enfyra_post_hook', id: routeId });
-        sourceCode = materialized.source;
-        const methodMap = await getMethodMap();
-        const methodNames = methods || ['GET', 'POST', 'PATCH', 'DELETE'];
-        const scriptValidation = await validateScriptSourceIfPresent(fetchAPI, ENFYRA_API_URL, 'enfyra_post_hook', {
-          sourceCode,
-          scriptLanguage,
-        });
-    
-        const result = await fetchAPI(ENFYRA_API_URL, '/enfyra_post_hook', {
-          method: 'POST',
-          body: JSON.stringify({
-            route: { id: routeId },
-            name,
-            sourceCode,
-            scriptLanguage,
-            methods: resolveMethodIds(methodMap, methodNames),
-            priority,
-            isEnabled,
-          }),
-        });
-    
-        const routeReload = await reloadRoutesResult();
-    
-        const created = firstDataRecord(result);
-        return { content: [{ type: 'text', text: JSON.stringify({
-          action: 'created',
-          kind: 'post_hook',
-          id: getId(created),
-          name,
-          routeId,
-          scriptValidation,
-          sourceArtifact: materialized.sourceArtifact,
-          routeReload,
-        }, null, 2) }] };
-      },
+      async (input) => ({ content: [{ type: 'text', text: JSON.stringify(await createRouteHook(ENFYRA_API_URL, 'post', input), null, 2) }] }),
     );
 }

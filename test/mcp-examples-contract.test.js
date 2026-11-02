@@ -28,6 +28,7 @@ const WRITE_TOOLS = [
   'delete_relations',
   'create_pre_hook',
   'create_post_hook',
+  'attach_route_hook',
   'ensure_menu',
   'ensure_menu_access',
   'ensure_page_extension',

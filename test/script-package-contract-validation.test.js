@@ -70,7 +70,15 @@ test('an awaited constructor or a passed handle stays valid', () => {
 
 test('the failure registry records every known failure class and its validator', () => {
   const registry = readFileSync(
-    path.join(repoRoot, 'docs', 'dynamic-script-failure-registry.md'),
+    path.resolve(
+      repoRoot,
+      '..',
+      '.codex',
+      'skills',
+      'enfyra-error-history',
+      'references',
+      'script-failure-ledger.md',
+    ),
     'utf8',
   );
   assert.match(registry, /## Rules/u);

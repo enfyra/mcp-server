@@ -281,11 +281,11 @@ export const TOOL_WORKFLOWS = [
       'Debugging macro, repository, or validation behavior.',
       'Splitting a large hook or handler into pre-hook, handler, post-hook, column-rule, guard, or flow responsibilities.',
     ],
-    keywords: ['code history', 'revision', 'restore', 'revert', 'version', 'sourcecode', 'script', 'shared helper', 'enfyra_helper', 'helpers.run', 'hook', 'pre hook', 'post hook', 'hook layering', 'god hook', 'split handler', 'large script', 'decompose script', 'compiledcode', 'macro', 'repos'],
+    keywords: ['code history', 'revision', 'restore', 'revert', 'version', 'sourcecode', 'script', 'shared helper', 'enfyra_helper', 'helpers.run', 'hook', 'pre hook', 'post hook', 'attach hook', 'hook binding', 'gắn hook', 'tạo hook', 'hook layering', 'god hook', 'split handler', 'large script', 'decompose script', 'compiledcode', 'macro', 'repos'],
     firstTools: ['get_enfyra_required_knowledge', 'discover_script_contexts', 'build_dynamic_repository_usage', 'search_runtime_zone'],
     inspectTools: ['get_code_history', 'inspect_code_revision', 'search_runtime_zone(mode=search, zone=api_runtime|flow_runtime|websocket_runtime)', 'search_runtime_zone(mode=inspect)', 'trace_metadata_usage', 'discover_script_contexts'],
     knowledgeTools: ['get_enfyra_required_knowledge', 'discover_script_contexts', 'build_dynamic_repository_usage'],
-    writeTools: ['restore_code_revision', 'patch_script_source', 'update_script_source', 'create_records', 'update_records', 'delete_records', 'create_handler', 'create_pre_hook', 'create_post_hook', 'api_endpoint_workflow'],
+    writeTools: ['restore_code_revision', 'patch_script_source', 'update_script_source', 'create_records', 'update_records', 'delete_records', 'create_handler', 'create_pre_hook', 'create_post_hook', 'attach_route_hook', 'api_endpoint_workflow'],
     verifyTools: ['validate_dynamic_script', 'run_admin_test', 'test_rest_endpoint', 'test_flow_step'],
     avoidTools: [
       {
@@ -310,6 +310,7 @@ export const TOOL_WORKFLOWS = [
       'Inspect the route and linked pre-hooks, handlers, and post-hooks. Assign each invariant to the smallest layer: Guard Engine for request gating, pre-hook for canonical shared policy, handler for endpoint business logic, post-hook for response/best-effort work, column rule for deterministic validation, field permission for visibility, and flow for durable async work.',
       'For flows use multiple named steps with one business operation each; for websocket code keep connection lifecycle in the gateway and one event contract per event record; keep OAuth lifecycle sources focused on their own lifecycle contracts.',
       'Generate repository access with build_dynamic_repository_usage instead of composing secure/trusted syntax from memory.',
+      'For a new hook, create_pre_hook/create_post_hook creates AND attaches to explicit methods in one call. For an existing hook, attach_route_hook changes canonical method scope (merge by default, replace deliberately) without editing source. Never patch route.preHooks/postHooks or guess config ids.',
       'Use the source artifact returned by search_runtime_zone(mode=inspect) or trace_metadata_usage when patching. For a full replacement, pass its sourceFile/sourceResourceUri to update_script_source so the MCP process reads the reviewed file without echoing the source through the model call.',
       'Use the exact sourceFile/sourceResourceUri artifact for every validate/test/workflow/apply call; the MCP process materializes inline input once and never regenerates code between validation and persistence.',
       'Verify each layer with the route/test runner that matches the script surface, including pre-hook early-return continuation, throw rejection and post-hook error-path cases when hooks are involved, plus guard denial when applicable.',

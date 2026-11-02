@@ -197,6 +197,9 @@ const CORE_ACTION_OUTPUT_TOOLS = new Set([
   'delete_records',
   'patch_script_source',
   'update_script_source',
+  'create_pre_hook',
+  'create_post_hook',
+  'attach_route_hook',
   'patch_extension_code',
   'update_extension_code',
 ]);

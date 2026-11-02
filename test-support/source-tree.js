@@ -36,7 +36,7 @@ export function readEntrySource() {
   const owners = new Set([
     'enfyra-mcp-server.ts', 'discovery-tools.ts', 'record-tools.ts', 'script-tools.ts',
     'method-tools.ts', 'route-tools.ts', 'route-inspection-tools.ts', 'route-definition-tools.ts',
-    'route-access-tools.ts', 'system-tools.ts', 'log-tools.ts', 'identity-tools.ts', 'package-tools.ts',
+    'route-access-tools.ts', 'route-hook-tools.ts', 'route-hook-operations.ts', 'system-tools.ts', 'log-tools.ts', 'identity-tools.ts', 'package-tools.ts',
     'tool-runtime-config.ts', 'tool-metadata-operations.ts', 'tool-permission-profile.ts',
     'tool-record-operations.ts', 'tool-script-operations.ts', 'tool-route-inspection.ts',
   ]);

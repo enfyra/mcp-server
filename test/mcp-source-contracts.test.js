@@ -167,8 +167,9 @@ test('code-writing tools require session or explicit required-knowledge acknowle
   assert.match(entry, /patch_script_source[\s\S]*apply[\s\S]*assertGlobalRulesAck[\s\S]*assertDynamicCodeKnowledgeAck/);
   assert.match(entry, /update_script_source[\s\S]*assertGlobalRulesAck[\s\S]*assertDynamicCodeKnowledgeAck/);
   assert.match(entry, /create_handler[\s\S]*assertGlobalRulesAck[\s\S]*assertDynamicCodeKnowledgeAck/);
-  assert.match(entry, /create_pre_hook[\s\S]*assertGlobalRulesAck[\s\S]*assertDynamicCodeKnowledgeAck/);
-  assert.match(entry, /create_post_hook[\s\S]*assertGlobalRulesAck[\s\S]*assertDynamicCodeKnowledgeAck/);
+  const hooks = readSourceFiles('lib/route-hook-operations.ts');
+  assert.match(hooks, /createRouteHook[\s\S]*assertGlobalRulesAck[\s\S]*assertDynamicCodeKnowledgeAck/);
+  assert.match(hooks, /attachRouteHook[\s\S]*assertGlobalRulesAck[\s\S]*assertDynamicCodeKnowledgeAck/);
 
   assert.match(platformTools, /set_table_graphql[\s\S]*globalRulesAckKey/);
   assert.match(platformTools, /api_endpoint_workflow[\s\S]*knowledgeAckKey/);
@@ -203,10 +204,13 @@ test('hook creation tools expose sourceCode as the public source field', () => {
     assert.doesNotMatch(source, /\bcode: z\.string\(\)\.optional\(\)/);
     assert.match(source, /sourceFile: z\.string\(\)\.optional\(\)/);
     assert.match(source, /sourceResourceUri: z\.string\(\)\.optional\(\)/);
-    assert.match(source, /sourceCode, sourceFile, sourceResourceUri/);
-    assert.match(source, /sourceCode = materialized\.source/);
-    assert.match(source, /sourceCode,\n\s+scriptLanguage/);
+    assert.match(source, /createRouteHook\(ENFYRA_API_URL, '(?:pre|post)', input\)/);
+    assert.match(source, /methods: z\.array\(z\.string\(\)\.trim\(\)\.min\(1\)\)\.min\(1\)/);
   }
+  const operations = readSourceFiles('lib/route-hook-operations.ts');
+  assert.match(operations, /sourceCode: validation\.sourceCode/);
+  assert.match(operations, /routeMethodConfigs: target\.selected/);
+  assert.match(operations, /verifyHook/);
 });
 
 test('mcp server exposes route platform operation tools', () => {
@@ -659,7 +663,7 @@ test('ensure_guard exposes GraphQL target fields and pre-validates the conflict 
 
   // Existing-guard lookup reads the saved type and blocks in-place type flips
   // before the server rejects the merged record.
-  assert.match(platformTools, /'id,_id,name,type'/);
+  assert.match(platformTools, /'id,_id,name,type,route.id,route._id,isGlobal'/);
   assert.match(platformTools, /already exists with type=/);
   assert.match(platformTools, /Re-run with type='/);
   assert.match(platformTools, /Switching a guard type in place is rejected/);

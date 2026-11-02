@@ -399,6 +399,25 @@ delete @BODY.emailVerificationSentAt\`
         ],
       },
       {
+        name: 'Attach an existing hook to available route methods',
+        code: `attach_route_hook({
+  hookType: "pre",
+  hookId: "<inspected_hook_id>",
+  routeId: "<inspected_parent_route_id>",
+  methods: ["GET"],
+  mode: "merge",
+  globalRulesAckKey: "<globalRulesAckKey from get_enfyra_required_knowledge>",
+  knowledgeAckKey: "<dynamicCodeAckKey from get_enfyra_required_knowledge>"
+})`,
+        notes: [
+          'Read dynamic-code required knowledge and inspect the route/hook first. These are internal operations: discover the exact name and execute through the public enfyra gateway.',
+          'create_pre_hook/create_post_hook creates AND attaches a new hook in one call; do not attach it again. Use attach_route_hook only for an existing hook.',
+          'The tool resolves canonical routeMethodConfigs and verifies both binding directions. Do not patch route.preHooks/postHooks or guess method-config ids.',
+          'merge preserves existing canonical methods; replace intentionally sets the exact method scope. Source, priority and enabled state stay unchanged. Global/system hooks and cross-route moves are rejected.',
+          'Saved attachment is not runtime proof. Test the composed route with test_rest_endpoint; an isolated admin script test cannot prove wiring.',
+        ],
+      },
+      {
         name: 'Post-hook response shaping',
         code: `create_post_hook({
   routeId: "<route_id>",

@@ -86,8 +86,8 @@ export async function collectRestDefinitionState(tableRef?: unknown) {
     getMetadataTables(tableRef),
     fetchAll('/enfyra_route?limit=1000&fields=*,mainTable.*,methodConfigs.id,methodConfigs.method.id,methodConfigs.method.name,methodConfigs.available,methodConfigs.isPublic,methodConfigs.skipRoleGuard,methodConfigs.timeout,methodConfigs.requestBodyType,methodConfigs.description'),
     fetchAll('/enfyra_route_handler?limit=1000'),
-    fetchAll('/enfyra_pre_hook?limit=1000'),
-    fetchAll('/enfyra_post_hook?limit=1000'),
+    fetchAll('/enfyra_pre_hook?limit=1000&fields=*,route.id,routeMethodConfigs.id,routeMethodConfigs.route.id,routeMethodConfigs.method.id,routeMethodConfigs.method.name,routeMethodConfigs.available,methods.id,methods.name&deep={"routeMethodConfigs":{"limit":-1},"methods":{"limit":-1}}'),
+    fetchAll('/enfyra_post_hook?limit=1000&fields=*,route.id,routeMethodConfigs.id,routeMethodConfigs.route.id,routeMethodConfigs.method.id,routeMethodConfigs.method.name,routeMethodConfigs.available,methods.id,methods.name&deep={"routeMethodConfigs":{"limit":-1},"methods":{"limit":-1}}'),
     fetchAll('/enfyra_route_permission?limit=1000'),
     fetchAll('/enfyra_guard?limit=1000&fields=id,_id,name,type,position,isEnabled,isGlobal,priority,combinator,route.id,route.path,methods.id,methods.name,excludeRoutes.id,excludeRoutes.path'),
     fetchAll('/enfyra_guard_rule?limit=1000'),
@@ -183,14 +183,27 @@ export function enrichRoute(route, state) {
         name: state.methodIdNameMap[String(getId(item.method))] || item.method.name || null,
       } : item.method,
     }, 'sourceCode'));
-  const routePreHooks = withMethodNames(
-    state.preHooks.filter((item) => item.isGlobal || sameId(refId(item.route), routeId)),
-    state.methodIdNameMap,
-  ).map((item) => pickCodeSummary(item, 'code'));
-  const routePostHooks = withMethodNames(
-    state.postHooks.filter((item) => item.isGlobal || sameId(refId(item.route), routeId)),
-    state.methodIdNameMap,
-  ).map((item) => pickCodeSummary(item, 'code'));
+  const projectHook = (item) => {
+    const bindings = (item.routeMethodConfigs || []).filter((config) => sameId(refId(config.route), routeId));
+    const active = bindings.filter((config) => config.available === true);
+    const methods = item.isGlobal
+      ? (item.methods || []).map((method) => method.name || state.methodIdNameMap[String(getId(method))]).filter(Boolean)
+      : active.map((config) => config.method?.name || state.methodIdNameMap[String(refId(config.method))]).filter(Boolean);
+    return pickCodeSummary(pickCodeSummary(pickCodeSummary({
+      ...item,
+      attachment: {
+        scope: item.isGlobal ? 'global' : 'route',
+        status: item.isGlobal ? 'global_method_selector' : active.length ? 'bound' : 'missing_available_method_bindings',
+        methods,
+        routeMethodConfigIds: bindings.map(getId),
+        runtimeTest: 'not_run',
+      },
+    }, 'sourceCode'), 'compiledCode'), 'code');
+  };
+  const onRoute = (item) => item.isGlobal || sameId(refId(item.route), routeId)
+    || (item.routeMethodConfigs || []).some((config) => sameId(refId(config.route), routeId));
+  const routePreHooks = withMethodNames(state.preHooks.filter(onRoute), state.methodIdNameMap).map(projectHook);
+  const routePostHooks = withMethodNames(state.postHooks.filter(onRoute), state.methodIdNameMap).map(projectHook);
   const routePermissions = withMethodNames(
     state.routePermissions.filter((item) => sameId(refId(item.route), routeId)),
     state.methodIdNameMap,

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { fetchAPI } from './fetch.js';
+import { resolveGuardBinding } from './guard-binding-operations.js';
 import { fetchTableMetadataByRef } from './metadata-client.js';
 import {
   assertOneScope,
@@ -15,7 +16,6 @@ import {
   parseJsonObjectArg,
   reloadBestEffort,
   resolveColumn,
-  resolveMethodRefs,
   resolveRelation,
   resolveRole,
   resolveRoute,
@@ -262,7 +262,7 @@ export function registerPlatformPolicyTools(server, ENFYRA_API_URL) {
         name: z.string().optional().describe('Optional guard name. Defaults to a stable name based on path, methods, and scope.'),
         routeId: z.union([z.string(), z.number()]).optional().describe('Optional route id.'),
         path: z.string().optional().describe('Route path to protect, e.g. /newsletter_signup.'),
-        methods: z.array(z.string()).default(['POST']).describe('HTTP method names to protect.'),
+        methods: z.array(z.string().trim().min(1)).min(1).describe('Explicit available HTTP methods to protect; resolved to canonical routeMethodConfigs before writing.'),
         scope: z.enum(['ip', 'user', 'route']).default('ip').describe('Rate-limit key scope. Use ip for public/pre-auth routes, user for authenticated users, route for a shared route-wide limit.'),
         maxRequests: z.number().int().positive().describe('Allowed request count per window.'),
         perSeconds: z.number().int().positive().describe('Window length in seconds.'),
@@ -281,7 +281,8 @@ export function registerPlatformPolicyTools(server, ENFYRA_API_URL) {
         }
         const { route } = await resolveRoute(ENFYRA_API_URL, { path, routeId });
         const { methodMap } = await getMethodContext(ENFYRA_API_URL);
-        const methodNames = uniqueMethodNames(methods?.length ? methods : ['POST']);
+        const methodNames = uniqueMethodNames(methods);
+        const binding = await resolveGuardBinding(ENFYRA_API_URL, { route, isGlobal: false, methods: methodNames }, methodMap);
         const ruleType = scope === 'user' ? 'rate_limit_by_user' : scope === 'route' ? 'rate_limit_by_route' : 'rate_limit_by_ip';
         const guardName = name || `Rate limit ${scope} ${route.path} ${methodNames.join('_')}`;
         const existing = await findRecord(ENFYRA_API_URL, 'enfyra_guard', { name: { _eq: guardName } }, 'id,_id,name');
@@ -294,28 +295,22 @@ export function registerPlatformPolicyTools(server, ENFYRA_API_URL) {
           isEnabled,
           description: description || `Rate-limit ${methodNames.join(', ')} ${route.path} by ${scope}.`,
           route: { id: getId(route) },
-          methods: resolveMethodRefs(methodMap, methodNames),
+          ...binding,
         };
         const guardOperation = await createOrPatch(ENFYRA_API_URL, 'enfyra_guard', existing, guardBody);
         const guardId = guardOperation.id || getId(existing);
         const existingRules = await fetchRecords(ENFYRA_API_URL, 'enfyra_guard_rule', { guard: { id: { _eq: guardId } } }, 'id,_id,isEnabled');
         const disabledRules = [];
         for (const rule of existingRules) {
-          disabledRules.push(await fetchAPI(ENFYRA_API_URL, `/enfyra_guard_rule/${encodeURIComponent(String(getId(rule)))}`, {
-            method: 'PATCH',
-            body: JSON.stringify({ isEnabled: false }),
-          }));
+          disabledRules.push(await createOrPatch(ENFYRA_API_URL, 'enfyra_guard_rule', rule, { isEnabled: false }));
         }
-        const rule = await fetchAPI(ENFYRA_API_URL, '/enfyra_guard_rule', {
-          method: 'POST',
-          body: JSON.stringify({
-            type: ruleType,
-            config: { maxRequests, perSeconds },
-            priority: 0,
-            isEnabled: true,
-            description: `${maxRequests} request${maxRequests === 1 ? '' : 's'} per ${perSeconds} seconds by ${scope}.`,
-            guard: { id: guardId },
-          }),
+        const rule = await createOrPatch(ENFYRA_API_URL, 'enfyra_guard_rule', null, {
+          type: ruleType,
+          config: { maxRequests, perSeconds },
+          priority: 0,
+          isEnabled: true,
+          description: `${maxRequests} request${maxRequests === 1 ? '' : 's'} per ${perSeconds} seconds by ${scope}.`,
+          guard: { id: guardId },
         });
         const reload = await reloadBestEffort(ENFYRA_API_URL, '/admin/reload/guards');
         return jsonText({
@@ -341,7 +336,8 @@ export function registerPlatformPolicyTools(server, ENFYRA_API_URL) {
         position: z.enum(['pre_auth', 'post_auth']).optional().default('pre_auth').describe('Guard position.'),
         routeId: z.union([z.string(), z.number()]).optional().describe('Optional route id. Required for type=route root (unless isGlobal=true); forbidden for type=graphql.'),
         path: z.string().optional().describe('Optional route path. Required for type=route root (unless isGlobal=true); forbidden for type=graphql.'),
-        methods: z.array(z.string()).optional().describe('HTTP method names. Only valid for type=route; forbidden for type=graphql.'),
+        methods: z.array(z.string().trim().min(1)).min(1).optional().describe('Explicit HTTP methods. A local route guard resolves available routeMethodConfigs; only global guards persist a methods selector. Forbidden for type=graphql.'),
+        appliesToAllRouteMethods: z.boolean().optional().describe('Explicit all-method scope for a route-scoped guard; cannot combine with methods, isGlobal=true or type=graphql. Omitted scope is never inferred.'),
         excludePaths: z.array(z.string()).optional().describe('Route paths this global guard skips. Only valid for type=route with isGlobal=true. Pass [] to clear all exclusions.'),
         excludeRouteIds: z.array(z.union([z.string(), z.number()])).optional().describe('Route ids this global guard skips. Same rules as excludePaths; do not combine with excludePaths.'),
         table: z.string().optional().describe('Optional table name/alias/id. Only valid for type=graphql; forbidden for type=route. Omitting it on update keeps the current table target. Pass the literal string "all" on update to clear table targeting back to every table (null = all).'),
@@ -355,7 +351,7 @@ export function registerPlatformPolicyTools(server, ENFYRA_API_URL) {
         rulesMode: z.enum(['append', 'replace', 'none']).optional().default('append').describe('append creates rules, replace disables existing rules first, none leaves rules unchanged.'),
         globalRulesAckKey: globalRulesAckParam(z),
       },
-      async ({ name, guardId, type, position, routeId, path, methods, excludePaths, excludeRouteIds, table, gqlOperation, combinator, priority, isGlobal, isEnabled, description, rules, rulesMode, globalRulesAckKey }) => {
+      async ({ name, guardId, type, position, routeId, path, methods, appliesToAllRouteMethods, excludePaths, excludeRouteIds, table, gqlOperation, combinator, priority, isGlobal, isEnabled, description, rules, rulesMode, globalRulesAckKey }) => {
         assertGlobalRulesAck(globalRulesAckKey);
         if (path && routeId) throw new Error('Provide path or routeId, not both.');
         if (excludePaths && excludeRouteIds) throw new Error('Provide excludePaths or excludeRouteIds, not both.');
@@ -369,6 +365,7 @@ export function registerPlatformPolicyTools(server, ENFYRA_API_URL) {
           if (invalid.length) throw new Error('pre_auth guards cannot use user-based rules or userIds. Use post_auth.');
         }
         if (guardType === 'graphql') {
+          if (appliesToAllRouteMethods !== undefined) throw new Error('Guard type=graphql cannot set appliesToAllRouteMethods.');
           if (routeId || path) {
             throw new Error('Guard type=graphql cannot target a route. Drop routeId/path and use (table, gqlOperation) instead.');
           }
@@ -428,9 +425,11 @@ export function registerPlatformPolicyTools(server, ENFYRA_API_URL) {
           excludeRouteRefs = resolvedExclusions;
         }
         const { methodMap } = await getMethodContext(ENFYRA_API_URL);
+        if (isGlobal && (path || routeId)) throw new Error('Global guards cannot also select a route.');
         const existing = guardId
-          ? await findRecord(ENFYRA_API_URL, 'enfyra_guard', { id: { _eq: guardId } }, 'id,_id,name,type')
-          : await findRecord(ENFYRA_API_URL, 'enfyra_guard', { name: { _eq: name } }, 'id,_id,name,type');
+          ? await findRecord(ENFYRA_API_URL, 'enfyra_guard', { id: { _eq: guardId } }, 'id,_id,name,type,route.id,route._id,isGlobal')
+          : await findRecord(ENFYRA_API_URL, 'enfyra_guard', { name: { _eq: name } }, 'id,_id,name,type,route.id,route._id,isGlobal');
+        if (guardId != null && !existing) throw new Error(`Guard not found: ${guardId}`);
         const existingType = existing ? (existing.type === 'graphql' ? 'graphql' : 'route') : null;
         if (existing && existingType !== guardType) {
           const guardRef = existing.name && String(existing.name) === String(name) ? `"${name}"` : `id ${getId(existing)}`;
@@ -440,6 +439,10 @@ export function registerPlatformPolicyTools(server, ENFYRA_API_URL) {
             'Switching a guard type in place is rejected because stale targeting fields (route/methods or table/gqlOperation) would remain on the merged record.',
           );
         }
+        if (!route && existing?.route && guardType === 'route' && !isGlobal) route = existing.route;
+        const binding = guardType === 'route'
+          ? await resolveGuardBinding(ENFYRA_API_URL, { route, isGlobal, methods, appliesToAllRouteMethods }, methodMap)
+          : {};
         const appliedTableReset = guardType === 'graphql' && tableReset && !!existing;
         const appliedOperationReset = guardType === 'graphql' && operationReset && !!existing;
         const guardBody = {
@@ -452,7 +455,7 @@ export function registerPlatformPolicyTools(server, ENFYRA_API_URL) {
           isEnabled,
           description,
           ...(route ? { route: { id: getId(route) } } : {}),
-          ...(methods?.length && guardType === 'route' ? { methods: resolveMethodRefs(methodMap, methods) } : {}),
+          ...binding,
           ...(resolvedTable ? { table: { id: getId(resolvedTable) } } : {}),
           ...(appliedTableReset ? { table: null } : {}),
           ...(activeGqlOperation && guardType === 'graphql' ? { gqlOperation: activeGqlOperation } : {}),
@@ -466,25 +469,19 @@ export function registerPlatformPolicyTools(server, ENFYRA_API_URL) {
           : [];
         const disabledRules = [];
         for (const rule of existingRules) {
-          disabledRules.push(await fetchAPI(ENFYRA_API_URL, `/enfyra_guard_rule/${encodeURIComponent(String(getId(rule)))}`, {
-            method: 'PATCH',
-            body: JSON.stringify({ isEnabled: false }),
-          }));
+          disabledRules.push(await createOrPatch(ENFYRA_API_URL, 'enfyra_guard_rule', rule, { isEnabled: false }));
         }
         const createdRules = [];
         if (rulesMode !== 'none') {
           for (const rule of ruleInputs) {
-            createdRules.push(await fetchAPI(ENFYRA_API_URL, '/enfyra_guard_rule', {
-              method: 'POST',
-              body: JSON.stringify({
-                type: rule.type,
-                config: rule.config,
-                priority: rule.priority ?? 0,
-                isEnabled: rule.isEnabled ?? true,
-                description: rule.description,
-                guard: { id: resolvedGuardId },
-                ...(Array.isArray(rule.userIds) && rule.userIds.length ? { users: rule.userIds.map((id) => ({ id })) } : {}),
-              }),
+            createdRules.push(await createOrPatch(ENFYRA_API_URL, 'enfyra_guard_rule', null, {
+              type: rule.type,
+              config: rule.config,
+              priority: rule.priority ?? 0,
+              isEnabled: rule.isEnabled ?? true,
+              description: rule.description,
+              guard: { id: resolvedGuardId },
+              ...(Array.isArray(rule.userIds) && rule.userIds.length ? { users: rule.userIds.map((id) => ({ id })) } : {}),
             }));
           }
         }

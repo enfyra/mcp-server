@@ -77,8 +77,10 @@ function primaryPathFor(workflow: ToolWorkflow): WorkflowPathStep[] {
         step(2, 'discover_script_contexts', 'Load macros, repository trust paths, per-surface helpers, and the fields+deep projection contract for script repository reads.'),
         step(3, 'search_runtime_zone', 'Locate and inspect the route plus linked pre-hooks, handlers, and post-hooks before deciding where each concern belongs.'),
         step(4, 'build_dynamic_repository_usage', 'Generate secure or intentional trusted repository access when the script reads or writes table data.'),
-        step(5, 'patch_script_source or update_script_source', 'Patch or replace the inspected source artifact with validation and hash checks.'),
-        step(6, 'test_rest_endpoint / run_admin_test / test_flow_step', 'Verify each selected layer, including pre-hook return/throw and post-hook error behavior when those layers are part of the contract.'),
+        step(5, 'create_pre_hook / create_post_hook / attach_route_hook', 'New hook: create_pre_hook/create_post_hook creates AND attaches to explicit available methods in one call. Existing hook: attach_route_hook merges method bindings (replace only intentionally). Never patch route.preHooks/postHooks or guess routeMethodConfigs ids.', { when: 'Creating a new hook or changing an existing hook attachment.' }),
+        step(6, 'patch_script_source or update_script_source', 'Patch or replace the inspected source artifact with validation and hash checks.', { when: 'Editing existing source, not creating or attaching a hook.' }),
+        step(7, 'inspect_route', 'Check saved hook scope, methods, enabled state and priority. Creation/attachment already verifies both canonical binding directions; this is not runtime proof.', { when: 'Route hooks or handlers changed.' }),
+        step(8, 'test_rest_endpoint / run_admin_test / test_flow_step', 'Verify each selected layer, including pre-hook return/throw and post-hook error behavior when those layers are part of the contract. An isolated admin script test does not prove route attachment.'),
       ];
     case 'route-access':
       return [

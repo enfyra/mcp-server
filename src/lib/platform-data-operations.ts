@@ -1,4 +1,5 @@
 import { fetchAPI } from './fetch.js';
+import { assertRuntimeMutationContract, verifyRuntimeMutation } from './runtime-mutation-verification.js';
 import {
   filterQuery,
 } from './platform-extension-source.js';
@@ -35,18 +36,23 @@ export async function fetchRecords(apiUrl, tableName, filter, fields = '*', limi
 }
 
 export async function createOrPatch(apiUrl, tableName, existing, body) {
+  assertRuntimeMutationContract(tableName, body);
   if (existing) {
     const result = await fetchAPI(apiUrl, `/${tableName}/${encodeURIComponent(String(getId(existing)))}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
     });
-    return { action: 'updated', result, id: getId(firstDataRecord(result)) || getId(existing) };
+    const id = getId(firstDataRecord(result)) ?? getId(existing);
+    const verification = await verifyRuntimeMutation(apiUrl, tableName, id, body);
+    return { action: 'updated', result, id, ...(verification ? { verification } : {}) };
   }
   const result = await fetchAPI(apiUrl, `/${tableName}`, {
     method: 'POST',
     body: JSON.stringify(body),
   });
-  return { action: 'created', result, id: getId(firstDataRecord(result)) };
+  const id = getId(firstDataRecord(result));
+  const verification = await verifyRuntimeMutation(apiUrl, tableName, id, body);
+  return { action: 'created', result, id, ...(verification ? { verification } : {}) };
 }
 
 export async function resolveRole(apiUrl, { roleId, roleName }) {

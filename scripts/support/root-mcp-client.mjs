@@ -7,15 +7,24 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 const rootConfigPath = fileURLToPath(new URL('../../../.codex/config.toml', import.meta.url));
 const serverEntry = fileURLToPath(new URL('../../dist/index.js', import.meta.url));
 
+function decodeColumnar(value) {
+  if (Array.isArray(value)) return value.map(decodeColumnar);
+  if (!value || typeof value !== 'object') return value;
+  if (value.format === 'columnar-v1' && Array.isArray(value.columns) && Array.isArray(value.rows)) {
+    return value.rows.map((row) => Object.fromEntries(value.columns.map((key, index) => [key, decodeColumnar(row[index])])));
+  }
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, decodeColumnar(entry)]));
+}
+
 export function parseToolResult(result) {
   if (result.isError) throw new Error(result.content?.find((item) => item.type === 'text')?.text || 'MCP operation failed.');
-  return result.structuredContent ?? JSON.parse(result.content.find((item) => item.type === 'text').text);
+  return decodeColumnar(result.structuredContent ?? JSON.parse(result.content.find((item) => item.type === 'text').text));
 }
 
 export async function connectRootMcp(profile = 'all', dynamic) {
   const python = ['python3.14', 'python3.13', 'python3.12', 'python3.11', 'python3'].find((command) => spawnSync(command, ['-c', 'import tomllib'], { stdio: 'ignore' }).status === 0);
   assert.ok(python, 'Python with tomllib is required to read the root MCP connection.');
-  const configured = JSON.parse(execFileSync(python, ['-c',
+  const configured = JSON.parse(execFileSync(python, ['-I', '-c',
     'import json,sys,tomllib; c=tomllib.load(open(sys.argv[1],"rb")); print(json.dumps(c["mcp_servers"]["enfyra"]["env"]))',
     rootConfigPath,
   ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));

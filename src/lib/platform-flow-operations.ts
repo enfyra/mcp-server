@@ -606,6 +606,7 @@ export async function runFlowWorkflow(apiUrl, opts) {
     flowResult: {
       action: flowResult.action,
       flow: flowResult.flow,
+      verification: flowResult.operation.verification,
       reload: flowResult.reload,
     },
     stepCount: plan.length,
@@ -621,6 +622,7 @@ export async function runFlowWorkflow(apiUrl, opts) {
       flow: operation.result.flow,
       step: operation.result.step,
       validation: operation.result.validation,
+      verification: operation.result.operation.verification,
       reload: operation.result.reload,
     })),
     sequential: true,
