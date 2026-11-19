@@ -550,14 +550,18 @@ export const TOOL_WORKFLOWS = [
   },
   {
     key: 'oauth',
-    title: 'Connect a third app, then configure its OAuth provider',
+    title: 'Set up third-app OAuth and trusted Auth Origins',
     useWhen: [
       'Connecting a third app to Enfyra before creating or updating Google, Facebook, or GitHub OAuth.',
       'Seeding OAuth client credentials and returning the exact provider callback URI.',
-      'Continuing third-app OAuth integration after the user confirms the provider console callback.',
+      'Registering a trusted application origin for authentication redirects (Auth Origins), with or without OAuth provider setup.',
     ],
     keywords: [
       'oauth',
+      'auth origin',
+      'auth_origin',
+      'authentication redirect',
+      'trusted application origin',
       'google login',
       'google oauth',
       'social login',
@@ -584,9 +588,15 @@ export const TOOL_WORKFLOWS = [
     firstTools: ['get_enfyra_api_context', 'get_enfyra_examples'],
     inspectTools: ['get_enfyra_api_context'],
     knowledgeTools: ['get_enfyra_required_knowledge', 'get_enfyra_examples'],
-    writeTools: ['setup_oauth_provider'],
+    writeTools: ['setup_oauth_provider', 'ensure_auth_origin'],
     verifyTools: ['test_rest_endpoint', 'search_runtime_zone', 'query_table'],
     avoidTools: [
+      {
+        tool: 'API CORS configuration or setup_oauth_provider',
+        when: 'the user only wants to trust a browser origin for authentication redirects',
+        useInstead: 'ensure_auth_origin',
+        reason: 'Auth Origins is a separate allowlist; no provider credential or CORS change is needed.',
+      },
       {
         tool: 'provider state reads before credentials',
         when: 'the third app is connected but clientId or clientSecret is absent from the current user request',
@@ -612,7 +622,7 @@ export const TOOL_WORKFLOWS = [
       'Follow the sdk-connection-guide in required knowledge: identify framework, install the matching @enfyra/sdk-* package, configure, and verify /me before asking for provider credentials. Load category=connect only for supplementary reference patterns.',
       'Once the app connection is verified, stop and ask only for clientId and clientSecret. Never inspect provider state or stored credential values, and do not present callbackUri before setup_oauth_provider returns.',
       'Present callbackUri and providerConsole.field, then stop until the user confirms that callback was added in the provider console.',
-      'After confirmation, complete a real OAuth login through the existing app button and verify /me before reporting setup success.',
+      'After confirmation, use ensure_auth_origin for the exact user-approved external browser origin, then complete real OAuth login and verify /me. For Auth Origins-only work, skip provider configuration and use ensure_auth_origin directly.',
     ],
     recommendedScope: 'operations',
   },

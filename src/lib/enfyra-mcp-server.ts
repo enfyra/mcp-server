@@ -4,6 +4,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 
 import { initAuth } from './auth.js';
 import { registerCompoundTools } from './compound-tools.js';
+import { registerAuthOriginTools } from './auth-origin-tools.js';
 import { registerDiscoveryTools } from './discovery-tools.js';
 import { registerDynamicRepositoryBuilder } from './dynamic-repository-builder.js';
 import {
@@ -91,6 +92,7 @@ export function createEnfyraMcpServer() {
   registerPlatformOperationTools(server, ENFYRA_API_URL);
   registerRuntimeZoneTools(server, ENFYRA_API_URL);
   registerOAuthProviderTools(server, ENFYRA_API_URL);
+  registerAuthOriginTools(server, ENFYRA_API_URL);
   registerDynamicRepositoryBuilder(server);
   registerSystemTools(server, ENFYRA_API_URL, `${MCP_TOOLSET}:${MCP_PROFILE}`);
   registerRedisInspectionTools(server, ENFYRA_API_URL);

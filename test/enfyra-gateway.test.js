@@ -5,6 +5,7 @@ import { zodToJsonSchema } from 'zod-to-json-schema';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { registerAuthOriginTools } from '../dist/lib/auth-origin-tools.js';
 import { installToolsetFilter } from '../dist/lib/toolset-filter.js';
 import { registerToolCatalogTools } from '../dist/lib/tool-catalog.js';
 import { installToolAnnotations } from '../dist/lib/tool-contracts.js';
@@ -48,6 +49,15 @@ async function fixture(t, options = {}) {
   const unionSchema = { selector: z.union(Array.from({ length: 12 }, (_, index) => z.object({ descriptivePropertyName: z.string(), variant: z.literal(index) }))) };
   server.tool('inspect_table', 'Inspect table.', unionSchema, async () => jsonContent({ table: null }));
   server.tool('create_route', 'Low-level route write.', {}, async () => { throw new Error('must not run'); });
+  const originRequests = [];
+  let authOrigin;
+  registerAuthOriginTools(server, 'http://localhost:3000/api', {
+    async fetchApi(_apiUrl, path, init) {
+      originRequests.push({ path, method: init?.method ?? 'GET' });
+      if (init?.method === 'POST') authOrigin = { id: 10, ...JSON.parse(init.body) };
+      return { data: authOrigin ? [authOrigin] : [] };
+    },
+  });
   registerToolCatalogTools(server, state, options);
   const client = new Client({ name: 'gateway-client', version: '1.0.0' });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -56,7 +66,7 @@ async function fixture(t, options = {}) {
   t.after(async () => { await client.close(); await server.close(); resetMcpSafetySession(); resetRequiredKnowledgeSession(); });
   const call = (args) => client.callTool({ name: 'enfyra', arguments: args });
   const execute = (name, args = {}) => call({ action: 'execute', name, arguments: args });
-  return { client, call, execute, writes, unionSchema };
+  return { client, call, execute, writes, unionSchema, originRequests };
 }
 
 test('one gateway discovers exact schemas without expanding the manifest', async (t) => {
@@ -94,6 +104,40 @@ test('gateway preserves target, knowledge, input validation and destructive prev
   assert.equal((await execute('delete_records', { id: 'a', confirm: true })).isError, undefined);
   assert.equal((await execute('delete_records', { id: 'a', confirm: true })).isError, true);
   assert.equal(writes.length, 2);
+});
+
+test('Auth Origins executes only through the gateway with a confirmed target and acknowledged rules', async (t) => {
+  const { client, call, execute, originRequests } = await fixture(t);
+  const manifest = (await client.listTools()).tools;
+  const result = await call({ action: 'discover', query: 'ensure_auth_origin', limit: 1 });
+  const tool = result.structuredContent.tools[0];
+  assert.equal(tool.name, 'ensure_auth_origin');
+  assert.deepEqual(tool.inputSchema.required, ['origin']);
+  assert.equal(tool.annotations.readOnlyHint, false);
+  assert.equal(tool.annotations.idempotentHint, true);
+  assert.ok(tool.outputSchema);
+  assert.deepEqual((await client.listTools()).tools, manifest);
+
+  const input = { origin: 'https://dashboard.example' };
+  assert.equal((await execute('ensure_auth_origin', input)).isError, true);
+  await execute('get_enfyra_api_context');
+  assert.equal((await execute('ensure_auth_origin', input)).isError, true);
+  await execute('get_enfyra_required_knowledge', { scope: 'schema' });
+  assert.equal((await execute('ensure_auth_origin', { ...input, reenable: 'yes' })).isError, true);
+  assert.equal(originRequests.length, 0);
+
+  const saved = await execute('ensure_auth_origin', input);
+  assert.equal(saved.structuredContent.result.action, 'auth_origin_ensured');
+  assert.equal(saved.structuredContent.result.verified, true);
+  assert.deepEqual(originRequests.map(({ method }) => method), ['GET', 'POST', 'GET']);
+});
+
+test('Auth Origins honors a denied capability before requesting the origin route', async (t) => {
+  const { execute, originRequests } = await fixture(t, { resolveAvailability: async (names) => Object.fromEntries(names.filter((name) => name === 'ensure_auth_origin').map((name) => [name, { status: 'denied', reason: 'fixture denied' }])) });
+  await execute('get_enfyra_api_context');
+  await execute('get_enfyra_required_knowledge', { scope: 'schema' });
+  assert.equal((await execute('ensure_auth_origin', { origin: 'https://dashboard.example' })).isError, true);
+  assert.deepEqual(originRequests, []);
 });
 
 test('gateway blocks denied operations, unknown names and gateway recursion', async (t) => {

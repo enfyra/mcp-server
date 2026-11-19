@@ -137,6 +137,7 @@ const PROFILE_TOOL_NAMES: Record<Exclude<McpProfile, 'all'>, readonly string[]> 
     'search_runtime_zone',
     'inspect_redis_key',
     'setup_oauth_provider',
+    'ensure_auth_origin',
     'inspect_table',
     'inspect_route',
     'resolve_route_context',

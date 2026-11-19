@@ -14,6 +14,7 @@ test('core workflow tools receive formal output schemas', () => {
     'enfyra',
     'get_enfyra_api_context',
     'setup_oauth_provider',
+    'ensure_auth_origin',
     'get_permission_profile',
     'search_runtime_zone',
     'search_admin_extensions',

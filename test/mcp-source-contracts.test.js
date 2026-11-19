@@ -866,6 +866,8 @@ test('OAuth setup examples guide provider console callback configuration', () =>
 
   assert.match(examples, /['"]oauth-setup['"]/);
   assert.match(examples, /setup_oauth_provider/);
+  assert.match(examples, /ensure_auth_origin\(\{ origin:/);
+  assert.match(examples, /register a trusted Auth Origin/i);
   assert.match(examples, /Authorized redirect URIs/);
   assert.match(examples, /enfyra_oauth_config/);
   assert.match(examples, /never ask the user for a callback URI/i);

@@ -200,9 +200,24 @@ test('OAuth provider setup intents route to the dedicated OAuth workflow', () =>
     assert.match(primaryPath[3].stopWhen, /stop and ask only/i);
     assert.match(primaryPath[3].stopWhen, /ask only for clientId and clientSecret/i);
     assert.match(primaryPath[3].stopWhen, /do not present callbackUri/i);
-    assert.match(primaryPath[4].purpose, /only after the user confirms/i);
+    assert.equal(primaryPath[4].tool, 'ensure_auth_origin');
+    assert.match(primaryPath[4].when, /has confirmed the provider callback/i);
+    assert.match(primaryPath[4].purpose, /exact user-approved browser origin/i);
+    assert.match(primaryPath[5].purpose, /only after the user confirms.*external Auth Origin is verified/i);
     assert.match(JSON.stringify(result.workflows[0].avoidTools), /provider state reads before credentials/i);
   }
+});
+
+test('Auth Origins-only intents use OAuth routing without changing provider credentials or CORS', () => {
+  for (const intent of ['add an Auth Origin for my dashboard', 'add enfyra_auth_origin', 'trust an application origin for authentication redirects']) {
+    const { workflows: [workflow] } = discoverWorkflowRoutes({ intent, risk: 'write', detail: 'plan', limit: 1 }, 'operations');
+    assert.equal(workflow.key, 'oauth', intent);
+    const write = workflow.primaryPath.find(({ tool }) => tool === 'ensure_auth_origin');
+    assert.match(write.when, /no provider credentials needed/i);
+    assert.match(workflow.primaryPath.find(({ tool }) => tool === 'setup_oauth_provider').when, /not an Auth Origins-only request/i);
+    assert.ok(workflowToolNames('oauth').includes('ensure_auth_origin'));
+  }
+  assert.equal(isToolInProfile('ensure_auth_origin', 'operations'), true);
 });
 
 test('every workflow pack includes its direct primary and verification tools', () => {

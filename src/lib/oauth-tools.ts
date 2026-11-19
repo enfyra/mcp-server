@@ -133,7 +133,7 @@ export function registerOAuthProviderTools(
           ? {
               instruction: 'Present callbackUri and providerConsole.field to the user, then stop and wait for confirmation that the URI was added in the provider console. Do not report OAuth setup as complete yet.',
               requiresUserConfirmation: true,
-              afterConfirmation: 'Use the already connected third app OAuth button to complete a real provider login, then verify /me returns the authenticated user. Only then report OAuth setup as complete.',
+              afterConfirmation: 'For an external app, use ensure_auth_origin to register and verify its exact user-approved browser origin (not the provider callback or API CORS). Then use the already connected third app OAuth button to complete a real provider login and verify /me returns the authenticated user. Only then report OAuth setup as complete.',
             }
           : configPersisted
             ? {

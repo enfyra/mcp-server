@@ -89,7 +89,7 @@ test('setup_oauth_provider seeds Google config and returns a secret-free provide
   assert.equal(payload.verification.providerConsoleConfirmed, false);
   assert.equal(payload.next.requiresUserConfirmation, true);
   assert.match(payload.next.instruction, /present.*callbackUri.*stop.*wait/i);
-  assert.match(payload.next.afterConfirmation, /oauth button.*\/me/i);
+  assert.match(payload.next.afterConfirmation, /ensure_auth_origin.*oauth button.*\/me/i);
   assert.equal(payload.next.tool, undefined);
   assert.doesNotMatch(JSON.stringify(payload), /google-client-secret|google-client-id/);
 });

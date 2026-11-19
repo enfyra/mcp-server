@@ -55,6 +55,7 @@ export const ZONE_TABLES: Record<Exclude<RuntimeZone, 'admin_ui' | 'schema_data'
     { tableName: 'enfyra_file_permission', fields: 'id,_id,file.id,file.fileName,role.name,allowedUsers.id,methods.name,description,isEnabled', labelFields: ['file.fileName', 'role.name', 'description'] },
   ],
   auth_security: [
+    { tableName: 'enfyra_auth_origin', fields: 'id,_id,value,isEnabled,description', labelFields: ['value', 'description'] },
     { tableName: 'enfyra_user', fields: 'id,_id,email,isRootAdmin,isSystem,roles.id,roles.name,createdAt,updatedAt', labelFields: ['email'] },
     { tableName: 'enfyra_role', fields: 'id,_id,name,description,isSystem,createdAt,updatedAt', labelFields: ['name', 'description'] },
     { tableName: 'enfyra_auth_header', fields: 'id,_id,headerKey,credentialType,scheme,priority,isEnabled,isSystem,description', labelFields: ['headerKey', 'credentialType', 'scheme', 'description'] },
@@ -76,7 +77,7 @@ export const RUNTIME_ZONE_DESCRIPTIONS: Record<RuntimeZone, string> = {
   schema_data: 'Tables, columns, relations, column rules, field permissions, and route-backed data shape.',
   package_runtime: 'Installed app/server packages and runtime package availability.',
   storage_file: 'Storage configs, folders, files, public file state, and file permissions.',
-  auth_security: 'Users, roles, native authentication header mappings, route/field permissions, guards, transactional OAuth lifecycle configuration, and linked OAuth accounts.',
+  auth_security: 'Users, roles, trusted Auth Origins, native authentication header mappings, route/field permissions, guards, transactional OAuth lifecycle configuration, and linked OAuth accounts.',
 };
 
 export function buildRuntimeZoneCatalog() {

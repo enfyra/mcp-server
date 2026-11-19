@@ -132,15 +132,23 @@ function primaryPathFor(workflow: ToolWorkflow): WorkflowPathStep[] {
       ];
     case 'oauth':
       return [
-        step(1, 'get_enfyra_api_context', 'Confirm the Enfyra API target used to derive the provider callback URI.'),
+        step(1, 'get_enfyra_api_context', 'Confirm the Enfyra API target for provider configuration or Auth Origins.'),
         step(2, 'get_enfyra_examples', 'Load category=connect, inspect the actual third-app framework, and implement or verify the proxy, OAuth start action, cookieBridgePrefix, and /me session check before asking for provider credentials.', {
+          when: 'Setting up the full OAuth integration, not an Auth Origins-only request.',
           stopWhen: 'The third app or its framework cannot be located: ask the user which app to connect instead of choosing one by guesswork.',
         }),
-        step(3, 'get_enfyra_required_knowledge', 'After the app connection is verified, load scope=schema to acknowledge global rules before the OAuth config write.'),
+        step(3, 'get_enfyra_required_knowledge', 'Load scope=schema to acknowledge global rules before a provider or Auth Origins write.'),
         step(4, 'setup_oauth_provider', 'After the user supplies clientId and clientSecret, call with appConnectionVerified=true to save the Enfyra config and receive the exact callback handoff. Never inspect or reuse stored credential values. Present callbackUri only from this receipt, then stop for provider-console confirmation; setupComplete remains false.', {
+          when: 'Creating or updating a provider, not an Auth Origins-only request.',
           stopWhen: 'Client credentials are missing from the current user request: stop and ask only for clientId and clientSecret. Do not inspect provider state, do not present callbackUri, and do not ask the user to configure the provider console yet.',
         }),
-        step(5, 'test_rest_endpoint', 'Only after the user confirms the callback URI was added, verify runtime availability, then complete a real browser OAuth login through the already connected app and verify /me. Do not declare success from /auth/providers alone.'),
+        step(5, 'ensure_auth_origin', 'Register and verify the exact user-approved browser origin for authentication redirects. Use scheme, host and optional port, not the return page, API upstream, provider callback or CORS setting.', {
+          when: 'The user requests only an Auth Origin (no provider credentials needed), or has confirmed the provider callback and the connected app returns to an external origin.',
+          stopWhen: 'The browser origin is not explicitly authorized, or the existing entry is disabled and re-enabling was not authorized. Do not guess or broaden the trust list.',
+        }),
+        step(6, 'test_rest_endpoint', 'Only after the user confirms the callback URI was added and any external Auth Origin is verified, verify runtime availability, then complete a real browser OAuth login through the already connected app and verify /me. Do not declare success from /auth/providers alone.', {
+          when: 'Verifying the full OAuth integration, not an Auth Origins-only request.',
+        }),
       ];
     case 'identity-access':
       return [
@@ -281,7 +289,7 @@ function scoreWorkflow(workflow: ToolWorkflow, { intent, surface, risk }: { inte
     }
   }
   if (risk === 'debug' && workflow.key === 'logs-debug') score += 6;
-  const oauthIntent = /\b(?:oauth|google login|social login|provider callback)\b|đăng nhập google|cấu hình oauth|tích hợp oauth/u.test(text);
+  const oauthIntent = /\b(?:oauth|google login|social login|provider callback|auth origins?|authentication redirects?|enfyra_auth_origin)\b|đăng nhập google|cấu hình oauth|tích hợp oauth/u.test(text);
   if (oauthIntent && workflow.key === 'oauth') score += 20;
   if (oauthIntent && ['auth-context', 'api-endpoint'].includes(workflow.key)) score -= 8;
   if (risk === 'write' && workflow.writeTools.length) score += 2;

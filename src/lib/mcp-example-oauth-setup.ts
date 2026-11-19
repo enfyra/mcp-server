@@ -18,7 +18,7 @@ export const oauthSetupExamples = {
           'appConnectionVerified=true is required and may be sent only after that app connection check.',
           'setup_oauth_provider derives callbackUri from the connected Enfyra API target, upserts enfyra_oauth_config, enables autoSetCookies, verifies runtime activation, and returns no credentials.',
           'The receipt has setupComplete=false. Present providerConsole.value exactly as returned, ask the user to add it to providerConsole.field, then stop and wait for confirmation.',
-          'After confirmation, use the OAuth button in the already connected app and verify /me before reporting setup success.',
+          'After confirmation, verify the external app Auth Origin, then use the OAuth button in the already connected app and verify /me before reporting setup success.',
         ],
       },
       {
@@ -34,6 +34,15 @@ const callback = result.callbackUri
           'If runtimeProviderActive is false, resolve verification before sending the user to the provider console.',
           'Neither /auth/providers nor an existing linked OAuth account proves the provider console callback or current credentials work; complete a real browser login after confirmation.',
           'Never echo clientId or clientSecret in the handoff.',
+        ],
+      },
+      {
+        name: 'Register a trusted Auth Origin',
+        code: `ensure_auth_origin({ origin: "https://dashboard.example.com" })`,
+        notes: [
+          'Confirm the Enfyra target and load required knowledge first. Use the exact user-approved origin of the browser app that receives the login redirect, not the proxy upstream, provider-console callback, or a URL with a path.',
+          'For full OAuth setup, do this after provider-console confirmation and before testing the app login. For an Auth Origins-only request, use this operation directly; no OAuth credentials or CORS change is needed.',
+          'An enabled match is unchanged. Set reenable=true only if the user explicitly authorized restoring trust to a disabled origin. The receipt verifies saved metadata, not browser login.',
         ],
       },
       {

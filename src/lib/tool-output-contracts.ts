@@ -239,6 +239,13 @@ export function getToolOutputSchema(toolName: string): ZodRawShape | undefined {
     return destructiveOutputSchema;
   }
   if (toolName === 'setup_oauth_provider') return oauthProviderOutputSchema;
+  if (toolName === 'ensure_auth_origin') return {
+    ...actionOutputSchema,
+    action: z.literal('auth_origin_ensured'),
+    operation: z.enum(['created', 'reenabled', 'unchanged']),
+    origin: z.object({ id: z.union([z.string(), z.number()]), value: z.string().url(), isEnabled: z.literal(true) }),
+    verified: z.literal(true),
+  };
   if (CORE_ACTION_OUTPUT_TOOLS.has(toolName)) return actionOutputSchema;
   if (BASE_OUTPUT_TOOLS.has(toolName)) return baseOutputSchema;
   return undefined;
