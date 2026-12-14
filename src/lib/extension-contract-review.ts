@@ -161,6 +161,15 @@ export function reviewExtensionUiContract(code, options: AnyRecord = {}) {
     push('warning', 'ad-hoc-inventory', 'Repeated cards were found without a shared list frame.', 'Choose resource_list for dense operational rows or resource_grid for a workboard/catalog, then use the matching builder contract.');
   }
 
+  for (const element of byTag('CommonResourceListItem')) {
+    if (hasStaticOrBound(element, 'on-click') || hasStaticOrBound(element, 'onClick')) {
+      push('error', 'resource-list-item-onclick-prop', 'CommonResourceListItem does not accept an onClick/:on-click prop.', 'Listen to @click on CommonResourceListItem instead.');
+    }
+  }
+  const registerHeaderCalls = extractCallArguments(source, 'registerPageHeader');
+  if (registerHeaderCalls.some((argsText) => /\bgradient\s*:/.test(argsText))) {
+    push('warning', 'page-header-removed-gradient', 'registerPageHeader does not accept a gradient option.', 'Remove gradient from registerPageHeader; supported fields are title, description, stats, variant, leadingIcon, and hideLeadingIcon.');
+  }
   if (byTag('UButton').some((element) => hasStaticOrBound(element, 'disabled') && /Already|Completed|Granted|Handled/i.test(element.text))) {
     push('warning', 'disabled-terminal-action', 'A terminal state appears as a disabled action button.', 'Render terminal state as a badge or metadata and omit the unavailable action.');
   }
@@ -176,6 +185,27 @@ export function reviewExtensionUiContract(code, options: AnyRecord = {}) {
         : 'Use the matching build_extension_ui contract, then apply with patch_extension_code/update_extension_code.']
       : ['Snippet matches the checked modal/drawer contract rules. Still validate the final SFC before saving.'],
   };
+}
+
+function extractCallArguments(source: string, callee: string): string[] {
+  const blocks: string[] = [];
+  const pattern = new RegExp(`\\b${callee}\\s*\\(`, 'g');
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(source))) {
+    let depth = 1;
+    let index = match.index + match[0].length;
+    const start = index;
+    while (index < source.length && depth > 0) {
+      const ch = source[index];
+      if (ch === '(') depth += 1;
+      else if (ch === ')') depth -= 1;
+      index += 1;
+    }
+    if (depth === 0) {
+      blocks.push(source.slice(start, index - 1));
+    }
+  }
+  return blocks;
 }
 
 function collectExtensionRuntimeIssues(code) {
@@ -198,6 +228,10 @@ function collectExtensionRuntimeIssues(code) {
   }
   if (/\b(?:query|body|filter|deep|aggregate)\s*:\s*JSON\.stringify\s*\(/.test(source)) {
     push('error', 'use-api-json-stringify-options', 'useApi query/body/filter/deep/aggregate options must be plain objects or computed objects, not JSON strings.', 'Pass the object directly to useApi or execute().');
+  }
+  const useApiCalls = extractCallArguments(source, 'useApi');
+  if (useApiCalls.some((argsText) => /\b(?:immediate|disableBatch)\s*:/.test(argsText))) {
+    push('error', 'use-api-removed-options', 'useApi() is strictly imperative and does not accept immediate or disableBatch options.', 'Remove immediate/disableBatch and invoke execute() or refresh() inside onMounted, watchers, or action handlers.');
   }
   if (analysis.elements.some((element) => (
     ['CommonModal', 'UModal'].includes(element.tag)

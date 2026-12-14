@@ -6,6 +6,7 @@ import {
   installToolOutputContracts,
   validateStructuredToolOutput,
 } from '../dist/lib/tool-output-contracts.js';
+import { destructivePreviewContent } from '../dist/lib/destructive-preview.js';
 import { formatJsonPayload } from '../dist/lib/response-format.js';
 
 test('core workflow tools receive formal output schemas', () => {
@@ -135,7 +136,7 @@ test('record read and delete output contracts require deterministic receipts', (
     action: 'deleted_records',
   }).success, false);
 
-  for (const toolName of ['delete_tables', 'delete_columns', 'delete_relations', 'delete_method', 'delete_route', 'delete_route_handler', 'delete_route_hook', 'delete_route_permission', 'delete_flow', 'delete_flow_step', 'delete_extension', 'delete_menu']) {
+  for (const toolName of ['delete_tables', 'delete_columns', 'delete_relations', 'delete_method', 'delete_route', 'delete_route_handler', 'delete_route_hook', 'delete_route_permission', 'delete_flow', 'delete_flow_step', 'delete_extension', 'delete_menu', 'uninstall_package']) {
     assert.equal(validateStructuredToolOutput(toolName, {
       responseFormat: 'json-v1',
       action: `${toolName}_preview`,
@@ -156,6 +157,15 @@ test('record read and delete output contracts require deterministic receipts', (
       action: `${toolName}_deleted`,
     }).success, false, `${toolName} must include a postcondition`);
   }
+
+  const fallbackPreview = destructivePreviewContent('uninstall_package', {
+    action: 'package_uninstall_preview',
+  }, 1);
+  assert.equal(
+    validateStructuredToolOutput('uninstall_package', fallbackPreview.structuredContent).success,
+    true,
+    'destructivePreviewContent should synthesize a valid preview postcondition when omitted',
+  );
 });
 
 test('OAuth provider output contract requires a callback handoff and runtime verification', () => {

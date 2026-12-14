@@ -220,6 +220,11 @@ export function registerPackageTools(server, ENFYRA_API_URL) {
         return destructivePreviewContent('uninstall_package', {
           action: 'package_uninstall_preview',
           package: packageSummary(packageRecord),
+          postcondition: {
+            verificationMethod: 'not_run_preview',
+            confirmedAbsent: false,
+            remainingPackages: [packageSummary(packageRecord)],
+          },
           next: 'Call uninstall_package again with confirm=true and expectedId set to this package id.',
         }, 1);
       }

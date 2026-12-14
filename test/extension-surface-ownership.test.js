@@ -71,13 +71,16 @@ test('search toolbar has one bounded native control group and does not duplicate
   assert.doesNotThrow(() => validateExtensionCodeLocally(`<template>${built.snippet}</template>`));
 });
 
-test('secondary tabs use native pills with theme active roles and no header underline', () => {
+test('secondary tabs use native auto-fit elevated neutral pills with no header underline', () => {
   const built = buildExtensionUiSnippet('tabs', { placement: 'secondary', model: 'usageTab', itemsExpression: 'usageTabs', content: false });
   assert.equal(built.component, 'UTabs');
   assert.match(built.snippet, /variant="pill" color="primary" data-secondary-navigation/);
   assert.match(built.snippet, /:content="false"/);
   assert.doesNotMatch(built.snippet, /:ui=|style=|var\(--|data-\[state=active\]/);
   assert.match(built.contract.join(' '), /eApp owns pill chrome globally/);
+  assert.match(built.contract.join(' '), /auto-fit/);
+  assert.match(built.contract.join(' '), /elevated neutral active pill/);
+  assert.doesNotMatch(built.contract.join(' '), /solid primary active surface/);
   assert.doesNotMatch(built.snippet, /<Panel|border-b(?!-0)/);
   assert.doesNotThrow(() => validateExtensionCodeLocally(`<template>${built.snippet}</template>`));
 });

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { initAuth, resetTokens } from '../dist/lib/auth.js';
 import { registerPackageTools } from '../dist/lib/package-tools.js';
 import { GLOBAL_RULES_ACK_KEY } from '../dist/lib/required-knowledge.js';
+import { validateStructuredToolOutput } from '../dist/lib/tool-output-contracts.js';
 
 function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -126,6 +127,11 @@ test('package lifecycle tools toggle runtime state and preview uninstall before 
       confirm: false,
     });
     assert.equal(preview._meta.enfyraDestructivePreview.valid, true);
+    assert.equal(validateStructuredToolOutput('uninstall_package', preview.structuredContent).success, true);
+    const previewPayload = JSON.parse(preview.content[0].text);
+    assert.equal(previewPayload.postcondition.verificationMethod, 'not_run_preview');
+    assert.equal(previewPayload.postcondition.confirmedAbsent, false);
+    assert.equal(previewPayload.postcondition.remainingPackages.length, 1);
 
     await assert.rejects(
       () => server.get('uninstall_package').handler({
@@ -143,6 +149,7 @@ test('package lifecycle tools toggle runtime state and preview uninstall before 
       confirm: true,
       globalRulesAckKey: GLOBAL_RULES_ACK_KEY,
     });
+    assert.equal(validateStructuredToolOutput('uninstall_package', removed.structuredContent).success, true);
     const payload = JSON.parse(removed.content[0].text);
     assert.equal(payload.postcondition.confirmedAbsent, true);
     assert.deepEqual(payload.postcondition.remainingPackages, []);

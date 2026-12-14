@@ -158,7 +158,7 @@ export function buildExtensionApiUsageSnippet(input: AnyRecord = {}) {
     operation: normalizedOperation,
     snippet: lines.join('\n'),
     contract: [
-      'useApi returns refs plus execute/refresh; it does not auto-run.',
+      'useApi returns refs plus execute/refresh; it is strictly imperative (it has no immediate or disableBatch option and does not auto-run).',
       'The useApi path is the base route string or a () => string getter; do not pass computed refs and do not put :id placeholders in the path.',
       'Pass query/body as objects or computed objects, not JSON.stringify strings.',
       'For Enfyra REST ordering, use structured sort entries with field and direction; the generated query always emits one comma-separated sort string such as "-isPinned,-updatedAt", never sort arrays or field:DESC tokens.',
@@ -181,6 +181,7 @@ export function buildExtensionNotifySnippet(input: AnyRecord = {}) {
     ].join('\n'),
     contract: [
       'useNotify exposes success/error/warning/info(title, description?) helpers.',
+      'useNotify() is safe to call outside setup() (e.g., async callbacks and helper modules once the Nuxt app is mounted).',
       'Do not pass Nuxt toast object payloads and do not call notify.add().',
       'The helpers are async; await them inside submit/mutation handlers when ordering matters.',
     ],
@@ -200,6 +201,8 @@ export function buildExtensionConfirmSnippet(input: AnyRecord = {}) {
   const contentExpression = input.contentExpression || `\`Delete "\${${recordName}.title || 'this ${singular}'}"?\``;
   const confirmText = input.confirmText || 'Delete';
   const cancelText = input.cancelText || 'Cancel';
+  const tone = ['primary', 'danger', 'warning'].includes(input.tone) ? input.tone : undefined;
+  const variant = ['default', 'unsaved'].includes(input.variant) ? input.variant : undefined;
   const mutationExpression = input.mutationExpression || `${executeName}({ id: ${idExpression} })`;
   const refresh = input.refresh === false ? null : input.refreshExpression || refreshName;
 
@@ -214,6 +217,8 @@ export function buildExtensionConfirmSnippet(input: AnyRecord = {}) {
       `    content: ${contentExpression},`,
       `    confirmText: ${quoteJsString(confirmText)},`,
       `    cancelText: ${quoteJsString(cancelText)},`,
+      ...(tone ? [`    tone: ${quoteJsString(tone)},`] : []),
+      ...(variant ? [`    variant: ${quoteJsString(variant)},`] : []),
       '  });',
       '  if (!confirmed) return null;',
       '',
@@ -225,6 +230,7 @@ export function buildExtensionConfirmSnippet(input: AnyRecord = {}) {
     ].join('\n'),
     contract: [
       'useConfirm() opens the eApp GlobalConfirm/CommonModal and resolves true only after the user accepts.',
+      'Optional tone ("primary" | "danger" | "warning") and variant ("default" | "unsaved") configure action emphasis and styling.',
       'Run the destructive mutation only after confirmed is true, then refresh the affected resource list when needed.',
       'Never use window.confirm, window.alert, alert, or prompt in an extension.',
       'Use CommonModal directly only when the confirmation needs form fields, richer detail, or a custom destructive workflow that useConfirm cannot express.',

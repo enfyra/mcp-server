@@ -412,11 +412,26 @@ test('extension component builders enforce drawer and modal contracts', async ()
     executeName: 'deleteNoteApi',
     refreshName: 'refreshNotes',
     recordName: 'note',
+    tone: 'danger',
+    variant: 'unsaved',
   });
   assert.match(confirmUsage.snippet, /const \{ confirm \} = useConfirm\(\)/);
   assert.match(confirmUsage.snippet, /const confirmed = await confirm/);
+  assert.match(confirmUsage.snippet, /tone: 'danger'/);
+  assert.match(confirmUsage.snippet, /variant: 'unsaved'/);
   assert.match(confirmUsage.snippet, /await deleteNoteApi\(\{ id: note\.id \}\)/);
   assert.match(confirmUsage.snippet, /await refreshNotes\(\)/);
+
+  const removedApiOptionsReview = reviewExtensionRuntimeContract('<script setup>const { execute } = useApi("/notes", { immediate: true, disableBatch: true }); onMounted(() => execute())</script><template><div /></template>');
+  assert.equal(removedApiOptionsReview.valid, false);
+  assert.match(JSON.stringify(removedApiOptionsReview.issues), /use-api-removed-options/);
+
+  const resourceItemOnClickReview = reviewExtensionUiContract('<template><CommonResourceListItem :on-click="openItem" title="Note" /></template>');
+  assert.equal(resourceItemOnClickReview.valid, false);
+  assert.match(JSON.stringify(resourceItemOnClickReview.issues), /resource-list-item-onclick-prop/);
+
+  const pageShellGradientReview = reviewExtensionUiContract('<template><div /></template><script setup>registerPageHeader({ title: "Notes", gradient: "none" })</script>');
+  assert.match(JSON.stringify(pageShellGradientReview.issues), /page-header-removed-gradient/);
 
   const runtimeReview = reviewExtensionRuntimeContract('<script setup>const notify = useNotify(); notify.add({ title: "Saved" })</script><template><div /></template>');
   assert.equal(runtimeReview.valid, false);
@@ -492,6 +507,7 @@ test('extension component builders enforce drawer and modal contracts', async ()
     }],
   });
   assert.match(pageShell.snippet, /usePageHeaderRegistry/);
+  assert.doesNotMatch(pageShell.snippet, /gradient\s*:/);
   assert.match(pageShell.snippet, /useHeaderActionRegistry/);
   assert.match(pageShell.snippet, /registerHeaderActions/);
   assert.match(pageShell.snippet, /onMounted\(\(\) => \{\n  registerHeaderActions\(/);

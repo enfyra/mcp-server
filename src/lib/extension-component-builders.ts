@@ -252,7 +252,6 @@ export function buildExtensionPageShellSnippet(input) {
     `title: ${title}`,
     input.description ? `description: ${quoteJsString(input.description)}` : null,
     input.leadingIcon ? `leadingIcon: ${quoteJsString(input.leadingIcon)}` : null,
-    `gradient: ${quoteJsString(input.gradient || 'none')}`,
     `variant: ${quoteJsString(input.variant || 'minimal')}`,
   ];
   const actions = Array.isArray(input.headerActions) ? input.headerActions : [];
@@ -268,8 +267,8 @@ export function buildExtensionPageShellSnippet(input) {
     action: 'extension_page_shell_built',
     snippet: lines.join('\n'),
     contract: [
-      'Use usePageHeaderRegistry so the app shell renders the page header.',
-      'The native shell owns inset geometry, fixed headers, scrolling and a centered 80rem content container. Use eapp-page-constrained (1000px) or eapp-page-constrained-wide (1200px) only for a narrower centered body; do not add root page padding or a duplicate outer card.',
+      'Use usePageHeaderRegistry so the app shell renders the page header. PageHeader supports title, description, stats, variant, leadingIcon, and hideLeadingIcon (no gradient prop).',
+      'The native shell owns inset geometry, fixed headers, scrolling and a centered 75rem (1200px) content container. Both eapp-page-constrained and eapp-page-constrained-wide share that 75rem (1200px) cap; do not add root page padding or a duplicate outer card.',
       'Use useHeaderActionRegistry for toolbar actions instead of rendering duplicate page headers or local top bars; register dynamic extension actions in onMounted after setup state exists.',
       'Place page-form Save/Reset actions in the shell header and target the active editable tab; keep drawer/modal mutation actions in their managed footer.',
       'Pass refs/computed values for loading and disabled, or reactive expressions containing .value; the builder emits getters for expressions so header state does not freeze at registration.',
@@ -354,6 +353,8 @@ export function buildExtensionResourceListSnippet(input) {
     `  :columns="${input.columnsExpression || 'columns'}"`,
     `  :loading="${input.loadingExpression || 'pending'}"`,
     ...(input.headerDescription ? [`  header-description="${String(input.headerDescription).replace(/"/g, '&quot;')}"`] : []),
+    ...(input.bordered === false ? ['  :bordered="false"'] : []),
+    ...(input.syncUrlPage === false ? ['  :sync-url-page="false"'] : []),
     ...(paginated ? paginationBindings : []),
     ...(rowClick ? [rowClick] : []),
     ...searchProps,
@@ -388,7 +389,7 @@ export function buildExtensionResourceListSnippet(input) {
       'header-name is required on every DataTable and the record count is always rendered beside it on the left; there is no showRecordCount or recordCount prop. The count comes from paginationConfig.total, falling back to the current rows. Custom controls belong in #toolbar-actions, which renders in the header right cluster on desktop and in a second mobile tier beside the count. Search is a table-owned solo row below the header: pass searchable with v-model:search, search-placeholder, search-label and @search so DataTable renders CommonSearchField; never hand-build a UInput/UButton/UFieldGroup search form, never put search in #toolbar, and never register custom controls beside the search field. Callers own the query ref and first-page reset inside the @search handler.',
       'The toolbar has no horizontal padding, so every tier divider spans the full table width. Desktop: title plus count and the action cluster share one header row, and the optional search is a solo row below it. Mobile: title row, then a tier with the count on the left and the action cluster on the right, then the full-width search row. Render DataTable as its own surface; it may sit directly in a page or inside a Panel section, but never wrap it in another decorative frame.',
       'Use header-name for the required dataset title and header-description for an optional supporting line under the title and count. The count is automatic; never pass a count prop. Put complex filters in the header action cluster, not beside the search field. Avoid arbitrary height, alignment or padding overrides on the native toolbar.',
-      'DataTable reload is opt-in: pass :reload and optionally :reload-loading to render the icon-only reload button after Columns. Selection bulk actions stay in #toolbar-actions at every viewport and are icon-only (one error-outline square trash button, no Clear button and no selected-count text); report the count through #pagination-summary.',
+      'DataTable reload is opt-in: pass :reload and optionally :reload-loading to render the icon-only reload button after Columns. DataTableBulkActions renders in #toolbar-actions with a selected-count badge, Delete action, and optional Clear action (onClear). Pass :bordered="false" with Panel body-class="!p-0" when rendering a flush table inside a Panel section, and :sync-url-page="false" for multi-tab panels sharing one URL. CommonSearchField includes a trailing clear button and default #empty is search-aware (offering Clear search when active). Record counts use singular "1 record", column visibility guards against hiding the last hideable column and offers Reset columns, and .eapp-pagination-mini uses width: fit-content.',
     ],
   };
 }
@@ -574,7 +575,7 @@ export function buildExtensionTabsSnippet(input) {
       component: 'UTabs',
       snippet,
       contract: [
-        'Secondary navigation belongs in the content body: native pill UTabs use a neutral rounded tray, a solid primary active surface and theme-owned on-primary text/icon contrast.',
+        'Secondary navigation belongs in the content body: standalone UTabs are strictly auto-fit (w-fit max-w-full, grow-0), and pill UTabs use a neutral rounded tray, elevated neutral active pill (--tabs-pill-active-bg / --tabs-pill-active-ring), primary text (--text-primary), and semantic theme-primary active leading icon (--md-primary).',
         'Keep native keyboard, indicator measurement, and panel context. When the caller owns panels, set content=false and retain its visibility/draft ownership.',
         'eApp owns pill chrome globally through app.config.ts: do not generate ui/style overrides for tab colors, radius, indicators, focus, or spacing. Extensions only choose native variant/color and own their state and content.',
       ],
@@ -606,7 +607,7 @@ export function buildExtensionTabsSnippet(input) {
       'Render each section through its named slot, for example #general. Do not use one shared #content slot or a shared header for every tab.',
       'From md the section title and both action clusters share one row. Below md the title always keeps its own row and the left and right clusters move to a separate bordered tier, matching the DataTable toolbar.',
       'Hidden sections stay mounted by default to preserve drafts. Bind the selected section to the URL query in the caller when navigation state must survive reloads.',
-      'For secondary navigation in the content body, call this builder with placement=secondary. It generates native pill UTabs with a neutral rounded tray, a solid theme-primary active surface and on-primary text/icons instead of another framed Panel.',
+      'For secondary navigation in the content body, call this builder with placement=secondary. It generates auto-fit native pill UTabs (neutral rounded tray, elevated neutral active pill, --text-primary label, semantic active icon) instead of another framed Panel, while Panel header link tabs keep full-width (w-full) chrome with a 1px active underline.',
     ],
   };
 }

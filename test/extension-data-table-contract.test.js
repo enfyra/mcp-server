@@ -100,3 +100,18 @@ test('bounded non-paginated lists still use DataTable without a pagination foote
   assert.match(result.snippet, /<DataTable/);
   assert.doesNotMatch(result.snippet, /<template #footer>|<UPagination/);
 });
+
+test('resource_list supports flush Panel bordered=false, syncUrlPage=false, and current bulk-actions contract', () => {
+  const result = buildExtensionUiSnippet('resource_list', {
+    headerName: 'Logs',
+    bordered: false,
+    syncUrlPage: false,
+    constrained: false,
+  });
+  assert.match(result.snippet, /:bordered="false"/);
+  assert.match(result.snippet, /:sync-url-page="false"/);
+  assert.match(result.contract.join(' '), /DataTableBulkActions/);
+  assert.match(result.contract.join(' '), /Clear search/);
+  assert.doesNotMatch(result.contract.join(' '), /no Clear button and no selected-count text/);
+  assert.equal(reviewExtensionUiContract(asExtension(result.snippet), { pattern: 'resource_list' }).valid, true);
+});

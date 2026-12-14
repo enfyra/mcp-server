@@ -405,11 +405,10 @@ test('mcp server exposes route platform operation tools', () => {
   assert.match(examples, /eapp-primary-surface/);
   assert.match(examples, /eapp-primary-soft/);
   assert.match(examples, /eapp-primary-solid/);
-  assert.match(examples, /gradient: 'none'/);
+  assert.doesNotMatch(examples, /gradient\s*:/);
   assert.match(examples, /color: 'neutral'/);
   assert.match(examples, /Call get_extension_theme_contract before writing or reviewing page\/widget\/global extension UI/);
   assert.match(examples, /authority for theme, color, layout, modal, drawer, and shell registry details/);
-  assert.doesNotMatch(examples, /gradient: 'cyan'/);
   assert.doesNotMatch(examples, /<p class=\\["']text-sm text-muted/);
   assert.doesNotMatch(examples, /grid gap-4 md:grid-cols-3/);
   assert.doesNotMatch(examples, /bg-\[var\(--eapp-surface-muted\)\]/);
