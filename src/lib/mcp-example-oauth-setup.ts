@@ -58,10 +58,34 @@ const callback = result.callbackUri
 }`,
         notes: [
           'This example assumes non-system name and avatar columns exist on enfyra_user. Inspect the live schema before using those fields.',
-          'The same source runs for user_created and login. @USER is persisted; @DATA.oauth.profile is provider-independent and claims contains provider-specific extras.',
+          'The same source runs for user_created and login across both browser OAuth callbacks and native POST /auth/google/id-token logins. @USER is persisted; @DATA.oauth.profile is provider-independent and claims contains provider-specific extras.',
+          'For native ID-token logins, @DATA.oauth.token.type is "id_token" and @DATA.oauth.accessToken is "".',
           'Do not return a value. Repository mutations share the server-owned OAuth transaction and roll back when the script throws.',
           'Use update_script_source only after locating and inspecting the exact enfyra_oauth_config record and acknowledging dynamic-code knowledge.',
           'Never log @DATA.oauth.accessToken. Direct fetch, storage, cache, socket, and flow-trigger effects are not rolled back.',
+        ],
+      },
+      {
+        name: 'Native mobile Google ID-token sign-in',
+        code: `// Mobile app (Android Credential Manager / iOS Google Sign-In)
+// Configure GetGoogleIdOption / GIDSignIn with serverClientId = the Web clientId stored in enfyra_oauth_config.
+const res = await fetch("https://your-enfyra-api/auth/google/id-token", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    idToken: googleIdToken,
+    nonce: optionalExpectedNonce, // exact string passed to Google Sign-In if used
+  }),
+});
+const { accessToken, refreshToken, expTime, loginProvider } = await res.json();
+
+// Authenticate subsequent API calls with Authorization: Bearer <accessToken>
+// and rotate expired sessions with POST /auth/refresh-token.`,
+        notes: [
+          'Enfyra verifies the RS256 signature against Google JWKS, checks iss, aud === enfyra_oauth_config.clientId, exp, email_verified === true, and optional exact nonce.',
+          'Reuse the existing Web OAuth clientId in enfyra_oauth_config as serverClientId on mobile. In Google Cloud Console, add an Android (package name + SHA-1) or iOS (bundle ID) OAuth Client ID inside the same Google Cloud Project—no clientSecret in the mobile app and no extra Enfyra schema columns.',
+          'The endpoint executes the exact same transactional findOrCreateUser (preserving the 409 no-auto-link conflict check), enfyra_oauth_config.sourceCode lifecycle script (for example default role assignment), session creation, and role-cache priming as browser OAuth.',
+          'Native ID-token login does not use browser redirects or Auth Origins. Keep the browser OAuth flow (GET /auth/google?redirect=...) as a fallback on devices without Google Play Services.',
         ],
       },
     ],

@@ -881,6 +881,10 @@ test('OAuth setup examples guide provider console callback configuration', () =>
   assert.match(examples, /@DATA\.oauth\.event === 'user_created'/);
   assert.match(examples, /@DATA\.oauth\.profile\.avatarUrl/);
   assert.match(examples, /Do not return a value/);
+  assert.match(examples, /Native mobile Google ID-token sign-in/);
+  assert.match(examples, /\/auth\/google\/id-token/);
+  assert.match(examples, /serverClientId/);
+  assert.match(examples, /@DATA\.oauth\.token\.type is "id_token"/);
 });
 
 test('route creation tools report real route reload status instead of a hardcoded success flag', () => {
