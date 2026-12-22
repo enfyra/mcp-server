@@ -27,12 +27,14 @@ export function registerPlatformWebsocketTools(server, ENFYRA_API_URL) {
         sourceFile: z.string().optional().describe('Previously returned connection handler source artifact tmpFile.'),
         sourceResourceUri: z.string().optional().describe('Previously returned enfyra-source artifact URI for the connection handler.'),
         scriptLanguage: z.enum(['javascript', 'typescript']).optional().default('javascript').describe('Script language for connection handler.'),
+        requireAuth: z.boolean().optional().describe('Require authenticated user for connections to this gateway.'),
+        connectionTimeout: z.number().int().positive().optional().describe('Connection handler timeout in ms.'),
         isEnabled: z.boolean().optional().default(true).describe('Enable gateway.'),
         description: z.string().optional().describe('Admin note.'),
         globalRulesAckKey: globalRulesAckParam(z),
         knowledgeAckKey: dynamicCodeKnowledgeAckParam(z).optional().describe('Required when sourceCode is provided. Use dynamicCodeAckKey from get_enfyra_required_knowledge.'),
       },
-      async ({ path, sourceCode, sourceFile, sourceResourceUri, scriptLanguage, isEnabled, description, globalRulesAckKey, knowledgeAckKey }) => {
+      async ({ path, sourceCode, sourceFile, sourceResourceUri, scriptLanguage, requireAuth, connectionTimeout, isEnabled, description, globalRulesAckKey, knowledgeAckKey }) => {
         assertGlobalRulesAck(globalRulesAckKey);
         const materialized = sourceCode !== undefined || sourceFile !== undefined || sourceResourceUri !== undefined
           ? materializeSourceInput({ source: sourceCode, sourceFile, sourceResourceUri, fieldName: 'sourceCode', tableName: 'enfyra_websocket', id: path })
@@ -47,6 +49,8 @@ export function registerPlatformWebsocketTools(server, ENFYRA_API_URL) {
           path: normalizedPath,
           isEnabled,
           description,
+          ...(requireAuth !== undefined ? { requireAuth } : {}),
+          ...(connectionTimeout !== undefined ? { connectionTimeout } : {}),
           ...(materialized ? { sourceCode: materialized.source, scriptLanguage } : {}),
         };
         const operation = await createOrPatch(ENFYRA_API_URL, 'enfyra_websocket', existing, body);
@@ -66,12 +70,13 @@ export function registerPlatformWebsocketTools(server, ENFYRA_API_URL) {
         sourceFile: z.string().optional().describe('Previously returned event handler source artifact tmpFile.'),
         sourceResourceUri: z.string().optional().describe('Previously returned enfyra-source artifact URI for the event handler.'),
         scriptLanguage: z.enum(['javascript', 'typescript']).optional().default('javascript').describe('Script language.'),
+        timeout: z.number().int().positive().optional().describe('Event handler execution timeout in ms.'),
         isEnabled: z.boolean().optional().default(true).describe('Enable event.'),
         description: z.string().optional().describe('Admin note.'),
         globalRulesAckKey: globalRulesAckParam(z),
         knowledgeAckKey: dynamicCodeKnowledgeAckParam(z),
       },
-      async ({ gatewayPath, gatewayId, eventName, sourceCode, sourceFile, sourceResourceUri, scriptLanguage, isEnabled, description, globalRulesAckKey, knowledgeAckKey }) => {
+      async ({ gatewayPath, gatewayId, eventName, sourceCode, sourceFile, sourceResourceUri, scriptLanguage, timeout, isEnabled, description, globalRulesAckKey, knowledgeAckKey }) => {
         assertGlobalRulesAck(globalRulesAckKey);
         assertDynamicCodeKnowledgeAck(knowledgeAckKey);
         const materialized = materializeSourceInput({ source: sourceCode, sourceFile, sourceResourceUri, fieldName: 'sourceCode', tableName: 'enfyra_websocket_event', id: eventName });
@@ -91,6 +96,7 @@ export function registerPlatformWebsocketTools(server, ENFYRA_API_URL) {
           eventName,
           sourceCode: materialized.source,
           scriptLanguage,
+          ...(timeout !== undefined ? { timeout } : {}),
           isEnabled,
           description,
         });

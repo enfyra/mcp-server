@@ -7,7 +7,8 @@ export const filesExamples = {
         code: `const form = new FormData()
 form.append("file", file)
 form.append("folder", folderId)
-form.append("title", "Invoice")
+form.append("description", "Monthly invoice")
+form.append("isPublic", "false")
 
 const uploadId = crypto.randomUUID()
 const uploaded = await fetch("/enfyra/enfyra_file", {
@@ -19,6 +20,7 @@ const uploaded = await fetch("/enfyra/enfyra_file", {
         notes: [
           'Do not set Content-Type manually for FormData.',
           'Browser apps use the app-origin /enfyra/enfyra_file proxy path; the Enfyra server endpoint is /enfyra_file.',
+          'enfyra_file defaults isPublic to false (private). Serve files via GET /assets/:id (supports Range requests and ?w=&h=&fit=&format=&q=&blur=&flip=&grayscale= image transforms).',
           'x-enfyra-upload-id correlates $system:upload:progress events for this upload.',
           'Use file routes/helpers instead of writing binary data into normal tables.',
         ],
@@ -32,8 +34,8 @@ const saved = await @STORAGE.$upload({
   file,
   storageConfig: @BODY.storageConfig,
   folder: @BODY.folder,
-  title: @BODY.title,
-  description: @BODY.description
+  description: @BODY.description,
+  isPublic: @BODY.isPublic === true
 })
 
 return saved`,

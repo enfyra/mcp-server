@@ -85,5 +85,11 @@ export function normalizeFlowStepBody(step, flowId) {
   };
   if (step.sourceCode !== undefined) body.sourceCode = step.sourceCode;
   if (step.scriptLanguage !== undefined) body.scriptLanguage = step.scriptLanguage;
+  if (step.parentStepId !== undefined) {
+    body.parent = step.parentStepId === null ? null : { id: step.parentStepId };
+  }
+  if (step.branch !== undefined) body.branch = step.branch;
+  if (step.onError !== undefined) body.onError = step.onError;
+  if (step.retryAttempts !== undefined) body.retryAttempts = step.retryAttempts;
   return Object.fromEntries(Object.entries(body).filter(([, value]) => value !== undefined));
 }

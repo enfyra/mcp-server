@@ -98,12 +98,16 @@ export default async function Page() {
 import { createServerActionEnfyra } from '@enfyra/sdk-next/server'
 
 export async function loginAction(formData: FormData) {
-  const { client, applySetCookies } = await createServerActionEnfyra()
-  const res = await client.post('/auth/login', {
-    email: formData.get('email'),
-    password: formData.get('password'),
+  const { applySetCookies } = await createServerActionEnfyra()
+  const res = await fetch(\`\${process.env.ENFYRA_APP_URL}/api/login\`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      email: formData.get('email'),
+      password: formData.get('password'),
+    }),
   })
-  applySetCookies(res.headers['set-cookie'] ?? [])
+  applySetCookies(res.headers.getSetCookie())
 }`,
       notes: [
         'createServerEnfyra() reads await headers(), forwards cookie/authorization, creates a fresh client per call.',
@@ -136,20 +140,27 @@ function Dashboard() {
     },
     {
       name: 'Vue 3 SPA setup with @enfyra/sdk-vue',
-      code: `import { createEnfyraClient, useAuth, useApi, useStorage, useWebSocket } from '@enfyra/sdk-vue'
+      code: `// main.ts
+import { createApp } from 'vue'
+import { createEnfyra } from '@enfyra/sdk-vue'
+import App from './App.vue'
 
-createEnfyraClient({
+const app = createApp(App)
+app.use(createEnfyra({
   baseUrl: '/enfyra',
   auth: { strategy: 'cookie', cookieBridgePrefix: '/enfyra' },
-})
+}))
+app.mount('#app')
 
-// In any component setup():
-const { user, login, logout, fetchUser } = useAuth()
-const { data, loading, error, refresh } = useApi().get('/articles', { query: { limit: 20 } })
+// In any component <script setup>:
+import { useAuth, useQuery, useMutation, useWebSocket } from '@enfyra/sdk-vue'
+const { user, login, logout, refreshUser } = useAuth()
+const { data, pending, error, refresh } = useQuery('articles', { select: 'id,title', limit: 20 })
+const { execute: createArticle, pending: saving } = useMutation('articles', { operation: 'insert' })
 const socket = useWebSocket('chat')`,
       notes: [
         'Vue SPA is CSR-only. The host app must provide a same-origin proxy (Vite proxy, nginx, Caddy) mapping /enfyra/** to the Enfyra App /api bridge.',
-        'createEnfyraClient() is called once at app entry. Composables read from the shared instance.',
+        'Register createEnfyra() as a Vue plugin once in main.ts. Composables inject the shared client automatically.',
         'Do not use @enfyra/sdk-vue inside Nuxt — use @enfyra/sdk-nuxt instead.',
       ],
     },

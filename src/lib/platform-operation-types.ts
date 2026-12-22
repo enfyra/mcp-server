@@ -19,6 +19,10 @@ export type FlowStepBody = {
   flow: { id: any };
   sourceCode?: any;
   scriptLanguage?: any;
+  parent?: { id: any } | null;
+  branch?: any;
+  onError?: any;
+  retryAttempts?: any;
 };
 
 export type HandlerBody = {

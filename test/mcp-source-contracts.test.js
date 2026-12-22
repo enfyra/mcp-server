@@ -217,7 +217,6 @@ test('mcp server exposes route platform operation tools', () => {
   const entry = readEntrySource();
   const tableTools = readSchemaSource();
   const platformTools = readPlatformSource();
-  const authHeaderTools = readSourceFiles('lib/auth-header-tools.ts', 'lib/auth-header-operations.ts');
   const instructions = readSourceFiles('lib/mcp-instructions.ts');
   const routing = readRoutingSource();
   const examples = readExamplesSource();
@@ -318,10 +317,6 @@ test('mcp server exposes route platform operation tools', () => {
   assert.match(platformTools, /\/admin\/menu\/reorder/);
   assert.match(platformTools, /Duplicate menu id in reorder payload/);
   assert.match(platformTools, /emits enfyra_menu cache invalidation/);
-  assert.match(authHeaderTools, /server\.tool\(\s*['"]ensure_auth_header['"]/);
-  assert.match(authHeaderTools, /server\.tool\(\s*['"]reorder_auth_headers['"]/);
-  assert.match(authHeaderTools, /\/admin\/auth-header\/reorder/);
-  assert.match(authHeaderTools, /header names are normalized to lowercase/);
   assert.match(platformTools, /server\.tool\(\s*['"]extension_workflow['"]/);
   assert.match(platformTools, /runExtensionWorkflow/);
   assert.match(platformTools, /extension_workflow_planned/);
@@ -420,8 +415,6 @@ test('mcp server exposes route platform operation tools', () => {
   assert.match(routing, /extension_workflow/);
   assert.match(routing, /reorder_menus/);
   assert.match(routing, /PATCH enfyra_menu for order or parent changes/);
-  assert.match(routing, /ensure_auth_header/);
-  assert.match(routing, /reorder_auth_headers/);
   assert.match(routing, /api_endpoint_workflow/);
   assert.match(routing, /create_api_endpoint/);
   assert.match(routing, /public_route_methods/);
@@ -482,7 +475,6 @@ test('OAuth lifecycle source exposes the transactional @USER and @DATA contract'
   assert.doesNotMatch(entry, /oauthUserProvisioning/);
   assert.match(zones, /enfyra_oauth_config[^\n]*sourceCode[^\n]*appCallbackUrl/);
   assert.match(zones, /enfyra_user/);
-  assert.match(zones, /enfyra_auth_header[^\n]*headerKey[^\n]*credentialType[^\n]*priority/);
   assert.match(zones, /enfyra_oauth_account/);
   assert.match(knowledge, /@DATA\.oauth\.event[\s\S]*user_created[\s\S]*login/);
   assert.match(knowledge, /same email[\s\S]*conflict/i);
@@ -490,9 +482,9 @@ test('OAuth lifecycle source exposes the transactional @USER and @DATA contract'
   assert.match(contexts, /providerUserId[\s\S]*avatarUrl[\s\S]*claims[\s\S]*accessToken/);
 });
 
-test('run_admin_test exposes the backend generic script test kind', () => {
+test('run_admin_test exposes all six backend admin test kinds', () => {
   const entry = readEntrySource();
-  assert.match(entry, /kind: z\.enum\(\['script', 'flow_step', 'websocket_event', 'websocket_connection'\]/);
+  assert.match(entry, /kind: z\.enum\(\['script', 'helper', 'oauth', 'flow_step', 'websocket_event', 'websocket_connection'\]/);
   assert.match(entry, /DEFAULT_ADMIN_TEST_TIMEOUT_MS = 60_000/);
   assert.match(entry, /timeout: resolveAdminTestTimeout/);
   assert.match(entry, /timeoutMs: resolveAdminTestTimeout/);

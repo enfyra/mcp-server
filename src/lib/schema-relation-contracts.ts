@@ -324,7 +324,7 @@ export function normalizeColumnOptionsValue(options: unknown) {
 const mongoColumnTypeMap: Record<string, string> = {
   varchar: 'string', text: 'string', longtext: 'string', boolean: 'bool',
   ObjectId: 'objectId', bigint: 'long',
-  'simple-json': 'json', float: 'double',
+  'simple-json': 'json', float: 'double', decimal: 'double',
 };
 
 export function getSupportedColumnTypes(dbType?: string | null): string[] {

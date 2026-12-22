@@ -332,6 +332,7 @@ export function registerPlatformPolicyTools(server, ENFYRA_API_URL) {
       {
         name: z.string().describe('Guard name. Existing guard with this name is updated unless guardId is provided.'),
         guardId: z.union([z.string(), z.number()]).optional().describe('Optional existing guard id.'),
+        parentGuardId: z.union([z.string(), z.number(), z.null()]).optional().describe('Optional parent guard id for composing nested AND/OR guard trees.'),
         type: z.enum(['route', 'graphql']).optional().default('route').describe('Guard type. type=route targets one route or isGlobal=true; type=graphql targets the (table, gqlOperation) matrix and must not set routeId/path/methods or isGlobal=true. Updating a guard whose saved type differs from this value is rejected; pass the saved type or use a new name.'),
         position: z.enum(['pre_auth', 'post_auth']).optional().default('pre_auth').describe('Guard position.'),
         routeId: z.union([z.string(), z.number()]).optional().describe('Optional route id. Required for type=route root (unless isGlobal=true); forbidden for type=graphql.'),
@@ -351,7 +352,7 @@ export function registerPlatformPolicyTools(server, ENFYRA_API_URL) {
         rulesMode: z.enum(['append', 'replace', 'none']).optional().default('append').describe('append creates rules, replace disables existing rules first, none leaves rules unchanged.'),
         globalRulesAckKey: globalRulesAckParam(z),
       },
-      async ({ name, guardId, type, position, routeId, path, methods, appliesToAllRouteMethods, excludePaths, excludeRouteIds, table, gqlOperation, combinator, priority, isGlobal, isEnabled, description, rules, rulesMode, globalRulesAckKey }) => {
+      async ({ name, guardId, parentGuardId, type, position, routeId, path, methods, appliesToAllRouteMethods, excludePaths, excludeRouteIds, table, gqlOperation, combinator, priority, isGlobal, isEnabled, description, rules, rulesMode, globalRulesAckKey }) => {
         assertGlobalRulesAck(globalRulesAckKey);
         if (path && routeId) throw new Error('Provide path or routeId, not both.');
         if (excludePaths && excludeRouteIds) throw new Error('Provide excludePaths or excludeRouteIds, not both.');
@@ -455,6 +456,7 @@ export function registerPlatformPolicyTools(server, ENFYRA_API_URL) {
           isEnabled,
           description,
           ...(route ? { route: { id: getId(route) } } : {}),
+          ...(parentGuardId !== undefined ? { parent: parentGuardId === null ? null : { id: parentGuardId } } : {}),
           ...binding,
           ...(resolvedTable ? { table: { id: getId(resolvedTable) } } : {}),
           ...(appliedTableReset ? { table: null } : {}),

@@ -63,6 +63,7 @@ export const ENFYRA_COLUMN_TYPES = [
   'array-select',
   'richtext',
   'float',
+  'decimal',
 ] as const;
 
 export const RELATION_TYPE_ALIASES: Record<string, string> = {
@@ -92,7 +93,7 @@ export function buildPrimaryColumnForDbType(dbType: string | null | undefined): 
 
 export const COLUMN_TYPE_ALIAS_HINTS = [
   'Use varchar for short strings; text or richtext for long prose.',
-  'Use float for prices, money, percentages, ratings, and decimal-like numbers unless the live instance explicitly lists decimal.',
+  'Use decimal (with options: { precision, scale }) for exact money/fixed-precision decimals on SQL, or float/double for approximate floating-point values.',
   'Use simple-json on SQL or json/object/array on MongoDB when the live database lists them; jsonb is not an Enfyra type.',
   'Use relations for links to other records; do not create userId/course_id/categoryIds columns for normalized relationships.',
 ];

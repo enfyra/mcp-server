@@ -43,23 +43,19 @@ const changed = await #orders.find({
       {
         name: 'Flow condition step',
         code: `const order = @FLOW_PAYLOAD.order
-return order && order.total > 1000`,
+return Boolean(order && order.total > 1000)`,
         notes: [
-          'Condition steps use JavaScript truthy/falsy.',
-          'Children run according to branch true/false.',
+          'Condition steps must return a strict boolean (true or false); non-boolean values are rejected.',
+          'Children run according to parent + branch ("true" or "false").',
         ],
       },
       {
         name: 'Split a provisioning workflow into focused steps',
         code: `[
-  { "key": "load_project", "stepOrder": 10, "type": "query" },
-  { "key": "reserve_capacity", "stepOrder": 20, "type": "script" },
-  { "key": "create_database_user", "stepOrder": 30, "type": "http" },
-  { "key": "apply_database_guardrails", "stepOrder": 40, "type": "script" },
-  { "key": "start_container", "stepOrder": 50, "type": "http" },
-  { "key": "check_health", "stepOrder": 60, "type": "http" },
-  { "key": "finalize_project", "stepOrder": 70, "type": "update" },
-  { "key": "write_audit_log", "stepOrder": 80, "type": "log" }
+  { "key": "load_project", "stepOrder": 10, "type": "script" },
+  { "key": "has_capacity", "stepOrder": 20, "type": "condition" },
+  { "key": "provision_runtime", "stepOrder": 30, "type": "script", "onError": "retry", "retryAttempts": 2 },
+  { "key": "finalize_project", "stepOrder": 40, "type": "script" }
 ]`,
         notes: [
           'Prefer flow_workflow for creating/updating a flow plus steps; it plans the script/condition steps before saving.',

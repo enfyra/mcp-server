@@ -240,12 +240,13 @@ export function registerMethodTools(server, ENFYRA_API_URL) {
     'run_admin_test',
     [
       'Run an Enfyra admin test without saving metadata. Wraps POST /admin/test/run.',
-      'Kinds: script, flow_step, websocket_event, websocket_connection. Use this to validate dynamic script, flow, or websocket behavior before creating records.',
+      'Kinds: script, helper, oauth, flow_step, websocket_event, websocket_connection. Use this to validate any dynamic script, shared helper, OAuth lifecycle script, flow step, or websocket script before saving records.',
+      'To inspect fields stripped by enfyra_field_permission or isPublished=false (which REST query_table, GraphQL, and @REPOS.secure.<table> omit even for root admins), run kind=script with a trusted non-secure repository (#table_name or @REPOS.<table_name>), for example: return await #users.find({ fields: ["id", "secretField"], limit: 5 }).',
       'kind=script captures logs but not socket emitted calls. Use kind=websocket_event or kind=websocket_connection when emitted capture is required; admin websocket tests still do not prove a real Socket.IO client transport/handshake.',
     ].join(' '),
     {
-      kind: z.enum(['script', 'flow_step', 'websocket_event', 'websocket_connection']).describe('Admin test kind'),
-      body: z.union([z.record(z.any()), z.string()]).describe('Test body as a native JSON object. A JSON string is accepted for compatibility. Include script and optional context for script; type/sourceCode plus payload for flow_step; or script/gatewayPath/eventName/payload for websocket tests. Do not include kind; the tool adds it.'),
+      kind: z.enum(['script', 'helper', 'oauth', 'flow_step', 'websocket_event', 'websocket_connection']).describe('Admin test kind'),
+      body: z.union([z.record(z.any()), z.string()]).describe('Test body as a native JSON object. A JSON string is accepted for compatibility. Include script and optional context (method, query, body, params, user, routeId, mainTable) for script; script/sourceCode (or helperId) and optional params for helper; script/sourceCode (or oauthConfigId) and optional event/profile/user for oauth; type/sourceCode plus payload for flow_step; or script/gatewayPath/eventName/payload for websocket tests. Do not include kind; the tool adds it.'),
       timeout: z.number().int().positive().optional().describe('Timeout (ms).'),
       sourceFile: z.string().optional().describe('Previously returned script source artifact tmpFile. Use this when the exact reviewed source is already in tmp.'),
       sourceResourceUri: z.string().optional().describe('Previously returned enfyra-source artifact URI for the script under test.'),

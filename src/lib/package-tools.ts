@@ -95,67 +95,88 @@ export function registerPackageTools(server, ENFYRA_API_URL) {
   server.tool(
     'install_package',
     [
-      'Install an NPM package on Enfyra. Searches NPM registry for exact version, then creates enfyra_package record.',
-      'Enfyra handles the actual yarn add internally based on type.',
-      'Type "Server" = available in handlers/hooks as $ctx.$pkgs.packageName.',
+      'Install an NPM package on Enfyra. Resolves exact version from the NPM registry, then creates the enfyra_package record.',
+      'For Server packages, Enfyra fetches the ESM bundle from esm.sh into its package cache and verifies it can be imported in Node before marking status=installed; native C++ Node-API addons (bcrypt, sharp, better-sqlite3, canvas) are rejected with status=failed and lastError.',
+      'Type "Server" = available in handlers/hooks/flows as @PKGS.packageName or @PKGS["@scope/pkg"] ($ctx.$pkgs).',
       'Type "App" = available in extensions via getPackages().',
     ].join(' '),
     {
-      name: z.string().describe('Exact NPM package name (e.g., "node-ssh", "axios")'),
-      type: z.enum(['Server', 'App']).default('Server').describe('Where to install: Server (handlers/hooks) or App (extensions)'),
-      version: z.string().optional().describe('Specific version. If omitted, fetches latest from NPM.'),
+      name: z.string().describe('Exact NPM package name (e.g., "zod", "dayjs", "@scope/pkg")'),
+      type: z.enum(['Server', 'App']).default('Server').describe('Where to install: Server (handlers/hooks/flows) or App (extensions)'),
+      version: z.string().optional().describe('Specific version. If omitted, resolves the latest dist-tag from registry.npmjs.org.'),
       globalRulesAckKey: globalRulesAckParam(z),
     },
     async ({ name, type, version, globalRulesAckKey }) => {
       assertGlobalRulesAck(globalRulesAckKey);
-      // Step 1: Get package info from NPM if version not specified
       let pkgVersion = version;
       let pkgDescription = '';
-  
+
       if (!pkgVersion) {
-        const npmUrl = `https://registry.npmjs.org/-/v1/search?text=${encodeURIComponent(name)}&size=5`;
-        const npmResponse = await fetch(npmUrl);
-        if (!npmResponse.ok) throw new Error(`NPM search failed: ${npmResponse.statusText}`);
-        const npmData = await npmResponse.json();
-  
-        const exactMatch = npmData.objects.find((obj) => obj.package.name === name);
-        if (!exactMatch) throw new Error(`Package "${name}" not found on NPM`);
-  
-        pkgVersion = exactMatch.package.version;
-        pkgDescription = exactMatch.package.description || '';
+        const directUrl = `https://registry.npmjs.org/${encodeURIComponent(name)}/latest`;
+        const directRes = await fetch(directUrl);
+        if (directRes.ok) {
+          const meta = await directRes.json();
+          pkgVersion = meta?.version;
+          pkgDescription = meta?.description || '';
+        } else {
+          const npmUrl = `https://registry.npmjs.org/-/v1/search?text=${encodeURIComponent(name)}&size=5`;
+          const npmResponse = await fetch(npmUrl);
+          if (!npmResponse.ok) throw new Error(`NPM lookup failed: ${npmResponse.statusText}`);
+          const npmData = await npmResponse.json();
+          const exactMatch = npmData.objects.find((obj) => obj.package.name === name);
+          if (!exactMatch) throw new Error(`Package "${name}" not found on NPM`);
+          pkgVersion = exactMatch.package.version;
+          pkgDescription = exactMatch.package.description || '';
+        }
       }
-  
-      // Step 2: Check if already installed (same name AND type)
+
       const checkFilter = JSON.stringify({ name: { _eq: name }, type: { _eq: type } });
       const existing = await fetchAPI(ENFYRA_API_URL, `/enfyra_package?filter=${encodeURIComponent(checkFilter)}&limit=1`);
       if (existing.data && existing.data.length > 0) {
         return jsonContent({
           action: 'package_already_installed',
-          package: {
-            name,
-            version: existing.data[0].version,
-            type: existing.data[0].type,
-          },
+          package: packageSummary(existing.data[0]),
           record: existing.data[0],
         });
       }
-  
-      // Step 3: Install via enfyra_package
+
       const body = {
         name,
         version: pkgVersion,
         description: pkgDescription,
         type,
       };
-  
+
       const result = await fetchAPI(ENFYRA_API_URL, '/enfyra_package', {
         method: 'POST',
         body: JSON.stringify(body),
       });
-  
+      const created = result?.data?.[0] ?? result;
+      const createdId = created?.id ?? created?._id;
+      let finalRecord = created;
+
+      if (type === 'Server' && createdId !== undefined && created?.status === 'installing') {
+        const deadline = Date.now() + 15_000;
+        while (Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 500));
+          try {
+            const polled = await findPackage(ENFYRA_API_URL, createdId);
+            finalRecord = polled;
+            if (polled.status && polled.status !== 'installing' && polled.status !== 'updating') {
+              break;
+            }
+          } catch {
+            break;
+          }
+        }
+      }
+
       return jsonContent({
-        action: 'package_installed',
-        package: { name, version: pkgVersion, type },
+        action: finalRecord?.status === 'failed' ? 'package_install_failed' : 'package_installed',
+        package: {
+          ...packageSummary(finalRecord ?? { name, version: pkgVersion, type }),
+          lastError: finalRecord?.lastError ?? null,
+        },
         result,
       });
     },

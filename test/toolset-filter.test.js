@@ -114,9 +114,6 @@ test('guided toolset exposes front-door tools and hides escape hatches', () => {
   assert.equal(isToolInProfile('delete_route_handler'), true);
   assert.equal(isToolInProfile('delete_route_hook'), true);
   assert.equal(isToolInProfile('delete_route_permission'), true);
-  assert.equal(isToolInProfile('ensure_auth_header'), true);
-  assert.equal(isToolInProfile('reorder_auth_headers'), true);
-  assert.equal(isToolInProfile('ensure_auth_header', 'operations'), true);
   assert.equal(isToolInProfile('list_methods'), true);
   assert.equal(isToolInProfile('ensure_script_flow_step'), false);
   assert.equal(isToolInProfile('ensure_manual_flow'), false);

@@ -271,10 +271,19 @@ test('schema constraint validation rejects only ordered unique-prefix indexes', 
 test('column type guidance uses the Enfyra schema contract and normalizes common SQL aliases', () => {
   const supportedTypes = getSupportedColumnTypes();
 
-  assert.deepEqual(supportedTypes, ['int', 'varchar', 'text', 'boolean', 'uuid', 'ObjectId', 'bigint', 'date', 'datetime', 'enum', 'simple-json', 'code', 'array-select', 'richtext', 'float']);
+  assert.deepEqual(supportedTypes, ['int', 'varchar', 'text', 'boolean', 'uuid', 'ObjectId', 'bigint', 'date', 'datetime', 'enum', 'simple-json', 'code', 'array-select', 'richtext', 'float', 'decimal']);
   assert.throws(() => normalizeColumnTypeForLiveMetadata('timestamp', supportedTypes), /Unsupported column type/);
   assert.deepEqual(
     normalizeColumnTypeForLiveMetadata('decimal', supportedTypes),
+    { type: 'decimal', changed: false, originalType: 'decimal' },
+  );
+  assert.deepEqual(
+    normalizeColumnTypeForLiveMetadata('numeric', supportedTypes),
+    { type: 'decimal', changed: true, originalType: 'numeric' },
+  );
+  const legacyTypes = supportedTypes.filter(type => type !== 'decimal');
+  assert.deepEqual(
+    normalizeColumnTypeForLiveMetadata('decimal', legacyTypes),
     { type: 'float', changed: true, originalType: 'decimal' },
   );
   assert.deepEqual(
@@ -287,23 +296,23 @@ test('column type guidance uses the Enfyra schema contract and normalizes common
   );
   assert.deepEqual(
     normalizeColumnsForLiveMetadata([
-      { name: 'price', type: 'decimal' },
+      { name: 'price', type: 'numeric' },
       { name: 'metadata', type: 'jsonb' },
     ], supportedTypes),
     {
       columns: [
-        { name: 'price', type: 'float' },
+        { name: 'price', type: 'decimal' },
         { name: 'metadata', type: 'simple-json' },
       ],
       normalizations: [
-        { column: 'price', from: 'decimal', to: 'float' },
+        { column: 'price', from: 'numeric', to: 'decimal' },
         { column: 'metadata', from: 'jsonb', to: 'simple-json' },
       ],
     },
   );
   assert.throws(
     () => normalizeColumnTypeForLiveMetadata('geometry', supportedTypes),
-    /Valid Enfyra types: int, varchar, text, boolean, uuid, ObjectId, bigint, date, datetime, enum, simple-json, code, array-select, richtext, float/,
+    /Valid Enfyra types: int, varchar, text, boolean, uuid, ObjectId, bigint, date, datetime, enum, simple-json, code, array-select, richtext, float, decimal/,
   );
 });
 

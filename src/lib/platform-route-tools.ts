@@ -96,27 +96,29 @@ export function registerPlatformRouteTools(server, ENFYRA_API_URL) {
 
   server.tool(
       'set_table_graphql',
-      'Business operation: enable or disable GraphQL for one table through enfyra_graphql, then reload GraphQL. REST route methods do not control GraphQL.',
+      'Business operation: enable or disable GraphQL for one table through enfyra_graphql (and optionally configure publicOperations), then reload GraphQL. REST route methods do not control GraphQL.',
       {
         tableName: z.string().describe('Table name, alias, or id.'),
         isEnabled: z.boolean().describe('Desired GraphQL enabled state for the table.'),
+        publicOperations: z.array(z.enum(['read', 'create', 'update', 'delete'])).optional().describe('Optional list of anonymous public GraphQL operations (e.g. ["read"]).'),
         globalRulesAckKey: globalRulesAckParam(z),
       },
-      async ({ tableName, isEnabled, globalRulesAckKey }) => {
+      async ({ tableName, isEnabled, publicOperations, globalRulesAckKey }) => {
         assertGlobalRulesAck(globalRulesAckKey);
         const catalog = await fetchTableCatalog(ENFYRA_API_URL);
         const table = resolveTableCatalogEntry(catalog, tableName);
         if (!table) throw new Error(`Table not found: ${tableName}`);
-        const existing = await findRecord(ENFYRA_API_URL, 'enfyra_graphql', { table: { id: { _eq: getId(table) } } }, 'id,_id,table.id,isEnabled');
+        const existing = await findRecord(ENFYRA_API_URL, 'enfyra_graphql', { table: { id: { _eq: getId(table) } } }, 'id,_id,table.id,isEnabled,publicOperations');
         const operation = await createOrPatch(ENFYRA_API_URL, 'enfyra_graphql', existing, {
           table: { id: getId(table) },
           isEnabled,
+          ...(publicOperations !== undefined ? { publicOperations } : {}),
         });
         const graphqlReload = await reloadBestEffort(ENFYRA_API_URL, '/admin/reload/graphql');
         return jsonText({
           action: 'table_graphql_set',
           table: { id: getId(table), name: table.name },
-          graphql: { id: operation.id, isEnabled },
+          graphql: { id: operation.id, isEnabled, ...(publicOperations !== undefined ? { publicOperations } : {}) },
           operation,
           graphqlReload,
         });

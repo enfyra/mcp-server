@@ -147,7 +147,7 @@ inspect_route({ path: "/auth/login" })`,
 })`,
         notes: [
           'Create risky allowlists disabled first, then inspect the saved guard before enabling it.',
-          'IP list configs use ips; exact IPv4 addresses and IPv4 CIDR ranges are supported.',
+          'IP list configs use ips; exact IPv4/IPv6 addresses and IPv4/IPv6 CIDR ranges are supported.',
           'An allowlist is an additional gate, not a replacement for route permissions.',
         ],
       },
